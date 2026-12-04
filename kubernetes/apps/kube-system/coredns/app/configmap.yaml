@@ -1,0 +1,10 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+data:
+  # Pods reach Forgejo through the in-cluster Envoy instead of Cloudflare,
+  # whose 100 MB request cap breaks registry pushes from CI jobs
+  forgejo.override: |
+    rewrite name exact git.${SECRET_DOMAIN} envoy-external.network.svc.cluster.local

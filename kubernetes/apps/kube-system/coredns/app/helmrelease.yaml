@@ -31,6 +31,10 @@ spec:
             configBlock: |-
               lameduck 5s
           - name: ready
+          # Overrides from the Flux-substituted coredns-custom ConfigMap; kept
+          # out of these values because bootstrap reads them unsubstituted
+          - name: import
+            parameters: /etc/coredns/custom/*.override
           - name: kubernetes
             parameters: cluster.local in-addr.arpa ip6.arpa
             configBlock: |-
@@ -52,6 +56,16 @@ spec:
           - name: log
             configBlock: |-
               class error
+    # Optional: absent during bootstrap, an empty import glob is not an error
+    extraVolumes:
+      - name: custom
+        configMap:
+          name: coredns-custom
+          optional: true
+    extraVolumeMounts:
+      - name: custom
+        mountPath: /etc/coredns/custom
+        readOnly: true
     affinity:
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
