@@ -110,6 +110,17 @@ spec:
             secretKeyRef:
               name: forgejo-secret
               key: FORGEJO_METRICS_TOKEN
+        # _0X2E_ encodes the "." in [storage.packages]
+        - name: FORGEJO__STORAGE_0X2E_PACKAGES__MINIO_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: forgejo-secret
+              key: S3_ACCESS_KEY
+        - name: FORGEJO__STORAGE_0X2E_PACKAGES__MINIO_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: forgejo-secret
+              key: S3_SECRET_KEY
       config:
         APP_NAME: Forgejo
         server:
@@ -133,6 +144,14 @@ spec:
         queue:
           TYPE: redis
           CONN_STR: *redis
+        # Package and container blobs go to the NAS S3, not the backed-up
+        # PVC; Forgejo proxies downloads since the NAS is LAN only
+        storage.packages:
+          STORAGE_TYPE: minio
+          MINIO_ENDPOINT: horrea-10.${SECRET_DOMAIN}:30292
+          MINIO_BUCKET: forgejo
+          MINIO_USE_SSL: true
+          SERVE_DIRECT: false
         indexer:
           ISSUE_INDEXER_TYPE: bleve
           REPO_INDEXER_ENABLED: true
