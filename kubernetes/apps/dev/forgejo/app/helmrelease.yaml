@@ -169,6 +169,9 @@ spec:
           ENABLE_AUTO_REGISTRATION: true
           # Authentik sends its username as preferred_username
           USERNAME: preferred_username
+        actions:
+          # Resolve `uses: owner/action@ref` against GitHub, not data.forgejo.org
+          DEFAULT_ACTIONS_URL: https://github.com
         openid:
           ENABLE_OPENID_SIGNIN: false
           ENABLE_OPENID_SIGNUP: false

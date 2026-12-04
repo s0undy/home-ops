@@ -1,0 +1,57 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-runner
+spec:
+  # Same LAN lockdown as the ARC runners. CIDR rules never match node IPs
+  # (policy-cidr-match-mode is unset), so the runner still reaches the API
+  # server it needs to create job pods.
+  endpointSelector:
+    matchLabels:
+      runner: forgejo-runner
+  enableDefaultDeny:
+    egress: false
+  egressDeny:
+    - toCIDRSet:
+        - cidr: 10.0.0.0/8
+          except:
+            - 10.42.0.0/16 # podSubnets
+            - 10.43.0.0/16 # serviceSubnets
+    - toCIDR:
+        - 172.16.0.0/12
+    - toCIDR:
+        - 192.168.0.0/16
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-runner-job
+spec:
+  # Job pods run workflow code (privileged with dind): keep them off the LAN
+  # and, because CIDR rules skip node IPs, off the nodes too (Talos API,
+  # kubelet). They need neither; the Kubernetes API is not mounted.
+  #
+  # Docker's bridge (172.17.0.0/16) sits inside the 172.16.0.0/12 deny, but
+  # dockerd shares the pod's network namespace, so bridge traffic never
+  # crosses the Cilium-managed veth.
+  endpointSelector:
+    matchLabels:
+      runner: forgejo-runner-job
+  enableDefaultDeny:
+    egress: false
+  egressDeny:
+    - toCIDRSet:
+        - cidr: 10.0.0.0/8
+          except:
+            - 10.42.0.0/16 # podSubnets
+            - 10.43.0.0/16 # serviceSubnets
+    - toCIDR:
+        - 172.16.0.0/12
+    - toCIDR:
+        - 192.168.0.0/16
+    - toEntities:
+        - host
+        - remote-node

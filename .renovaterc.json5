@@ -106,6 +106,21 @@
       minimumGroupSize: 2,
     },
     {
+      description: 'Forgejo runner k8s plugin group: chart and plugin image share one version',
+      groupName: 'forgejo-runner-k8s-plugin',
+      matchDatasources: [
+        'docker',
+      ],
+      matchPackageNames: [
+        'git.erwanleboucher.dev/eleboucher/charts/forgejo-runner',
+        'git.erwanleboucher.dev/eleboucher/runner-k8s-plugin',
+      ],
+      group: {
+        commitMessageTopic: '{{{groupName}}} group',
+      },
+      minimumGroupSize: 2,
+    },
+    {
       description: 'Auto-merge GitHub Actions',
       matchManagers: [
         'github-actions',
