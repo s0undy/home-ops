@@ -1,0 +1,43 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: forgejo
+spec:
+  components:
+    - ../../../../components/dragonfly
+    - ../../../../components/kopiur/backup
+  dependsOn:
+    - name: dragonfly-operator
+      namespace: databases
+    - name: postgres
+      namespace: databases
+    - name: kopiur-repository
+      namespace: kopiur-system
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: forgejo
+      namespace: dev
+  interval: 1h
+  path: ./kubernetes/apps/dev/forgejo/app
+  postBuild:
+    substitute:
+      APP: forgejo
+      # Dragonfly exits below 256Mi per proactor thread (2 threads)
+      DRAGONFLY_MEMORY: 512Mi
+      # repositories, LFS and indexes
+      KOPIUR_CAPACITY: 10Gi
+      # git user in the rootless image
+      KOPIUR_PUID: "1000"
+      KOPIUR_PGID: "1000"
+    substituteFrom:
+      - name: cluster-secrets
+        kind: Secret
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: dev
+  wait: false
