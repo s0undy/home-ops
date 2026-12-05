@@ -172,6 +172,10 @@ spec:
           SIGNING_KEY: /signing/signing_key.pub
           SIGNING_NAME: Forgejo
           SIGNING_EMAIL: noreply@git.${SECRET_DOMAIN}
+          # The default conditions include twofa, which only sees Forgejo's
+          # own 2FA, never Authentik's
+          MERGES: always
+          CRUD_ACTIONS: always
         security:
           # pod CIDR, where the Envoy gateways live
           REVERSE_PROXY_TRUSTED_PROXIES: 10.42.0.0/16
