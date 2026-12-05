@@ -27,6 +27,10 @@ Task runner is `just` (recipes in `.justfile`, modules in `*/mod.just`):
 
 Validate manifests locally with `kustomize build <dir>` and `kubeconform` (both installed via mise). Debugging flow: `flux get ks -A`, `flux get hr -A`, then `kubectl -n <ns> describe`/`logs` (see the Debugging section of `docs/BOOTSTRAP.md`).
 
+## Git
+
+- Never add an `Assisted-By:` trailer or any other AI attribution to commit messages, even though older commits have one.
+
 ## Architecture
 
 ### Flux structure
@@ -35,7 +39,7 @@ The entry point is `kubernetes/flux/cluster/ks.yaml`: a `cluster-apps` Flux Kust
 
 Every app follows the same three-level pattern:
 
-```
+```bash
 kubernetes/apps/<namespace>/            # one directory per namespace
 ├── kustomization.yaml                  # namespace.yaml + each app's ks.yaml + sops component
 ├── namespace.yaml
