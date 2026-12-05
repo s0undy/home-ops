@@ -84,7 +84,7 @@ spec:
         enableServiceLinks: false
         initContainers:
           - name: dind
-            image: docker:29.7.2-dind@sha256:3ef33f2e220b79ed3ef3b99d81746f06f306cd6340e2cb7331d17ae996e74cb6
+            image: docker:29.10.1-dind@sha256:788c403e819858c41171119a6fa32ac79431d3ea5b50596a9712a5a7db5a1679
             restartPolicy: Always
             securityContext:
               privileged: true
