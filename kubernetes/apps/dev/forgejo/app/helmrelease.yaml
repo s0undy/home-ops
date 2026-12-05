@@ -60,16 +60,18 @@ spec:
       enabled: true
       create: false
       claimName: forgejo
-    # Forgejo expects the private key next to SIGNING_KEY, without .pub
+    # Forgejo expects the private key next to SIGNING_KEY, without .pub.
+    # configure-gitea loads the config too and fails if the key is missing
     extraVolumes:
       - name: signing-key
         secret:
           secretName: forgejo-signing-key
           defaultMode: 0440
-    extraContainerVolumeMounts:
+    extraContainerVolumeMounts: &signingMount
       - name: signing-key
         mountPath: /signing
         readOnly: true
+    extraInitVolumeMounts: *signingMount
     service:
       ssh:
         # LAN only: cloudflare-dns does not watch Services, unifi-dns does
