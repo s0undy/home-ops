@@ -19,7 +19,7 @@ spec:
             image:
               # Same images as Docker Hub, without its pull rate limits
               repository: ghcr.io/searxng/searxng
-              tag: 2026.11.30-ac80ddb03@sha256:7d1e975e820c560e7779ed6b6e60d813027211b43114f2cc2b41ce4b065f5f23
+              tag: 2026.12.4-e734a72f5@sha256:a20a461d9fc6b6ac3715291d8aa2b180ba0ce479a0663cbe068a5ee95e77f7b9
             env:
               TZ: "${TZ}"
               SEARXNG_BASE_URL: "https://{{ .Release.Name }}.${SECRET_DOMAIN}/"
