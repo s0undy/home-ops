@@ -1,0 +1,22 @@
+{
+	"mcpServers": {
+		"flux": {
+			"command": "mise",
+			"args": [
+				"exec",
+				"--",
+				"flux-operator-mcp",
+				"serve",
+				"--read-only"
+			]
+		},
+		"grafana": {
+			"command": "mise",
+			"args": [
+				"exec",
+				"--",
+				"scripts/mcp-grafana.sh"
+			]
+		}
+	}
+}

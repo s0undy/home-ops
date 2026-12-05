@@ -7,4 +7,5 @@ resources:
   - ./grafanadatasource.yaml
   - ./secret.sops.yaml
   - ./secret-oidc.sops.yaml
+  - ./serviceaccount-mcp.yaml
   - ./servicemonitor.yaml
