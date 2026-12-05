@@ -180,12 +180,14 @@ spec:
           # pod CIDR, where the Envoy gateways live
           REVERSE_PROXY_TRUSTED_PROXIES: 10.42.0.0/16
         service:
-          # Accounts only through Authentik; nothing is visible signed out
+          # Accounts only through Authentik
           DISABLE_REGISTRATION: false
           ALLOW_ONLY_EXTERNAL_REGISTRATION: true
           ENABLE_INTERNAL_SIGNIN: false
           SHOW_REGISTRATION_BUTTON: false
-          REQUIRE_SIGNIN_VIEW: true
+          # Open instance: public users, orgs, repos and their packages are
+          # visible signed out; sensitive ones are set private by hand
+          REQUIRE_SIGNIN_VIEW: false
         oauth2_client:
           ENABLE_AUTO_REGISTRATION: true
           # Authentik sends its username as preferred_username
