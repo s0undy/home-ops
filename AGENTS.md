@@ -60,7 +60,7 @@ kubernetes/apps/<namespace>/            # one directory per namespace
 
 ### Secrets
 
-SOPS + age, rules in `.sops.yaml`. Secret files are named `*.sops.yaml`; under `kubernetes/` and `bootstrap/` only `data`/`stringData` fields are encrypted. Edit with `sops edit <file>`. Never commit an unencrypted secret, and never touch `*.sops.*` files with plain editing tools — encrypted values are MAC-protected.
+SOPS + age, rules in `.sops.yaml`. Secret files are named `*.sops.yaml`; under `kubernetes/` and `bootstrap/` only `data`/`stringData` fields are encrypted. Edit with `sops edit <file>`. Never commit an unencrypted secret
 
 ### Storage and infra specifics
 
