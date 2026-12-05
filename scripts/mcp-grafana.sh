@@ -10,4 +10,4 @@ token=$(kubectl -n o11y get secret grafana-mcp-token \
 
 export GRAFANA_URL="https://${host}"
 export GRAFANA_SERVICE_ACCOUNT_TOKEN="${token}"
-exec mcp-grafana --disable-write "$@"
+exec mcp-grafana --disable-write --usage-stats=disabled "$@"
