@@ -60,6 +60,16 @@ spec:
       enabled: true
       create: false
       claimName: forgejo
+    # Forgejo expects the private key next to SIGNING_KEY, without .pub
+    extraVolumes:
+      - name: signing-key
+        secret:
+          secretName: forgejo-signing-key
+          defaultMode: 0440
+    extraContainerVolumeMounts:
+      - name: signing-key
+        mountPath: /signing
+        readOnly: true
     service:
       ssh:
         # LAN only: cloudflare-dns does not watch Services, unifi-dns does
@@ -155,6 +165,11 @@ spec:
         indexer:
           ISSUE_INDEXER_TYPE: bleve
           REPO_INDEXER_ENABLED: true
+        repository.signing:
+          FORMAT: ssh
+          SIGNING_KEY: /signing/signing_key.pub
+          SIGNING_NAME: Forgejo
+          SIGNING_EMAIL: noreply@git.${SECRET_DOMAIN}
         security:
           # pod CIDR, where the Envoy gateways live
           REVERSE_PROXY_TRUSTED_PROXIES: 10.42.0.0/16
