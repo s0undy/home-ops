@@ -74,8 +74,9 @@ spec:
               requests:
                 cpu: 100m
                 memory: 256Mi
+              # golangci-lint on k8s/cert-manager dependents peaks near 3 GB
               limits:
-                memory: 2Gi
+                memory: 4Gi
                 ephemeral-storage: 10Gi
         restartPolicy: Never
       # Privileged Docker daemon per job pod, for `runs-on: dind` only
