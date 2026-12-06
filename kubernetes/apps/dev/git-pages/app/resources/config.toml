@@ -1,0 +1,21 @@
+# The defaults bind to localhost only
+[server]
+pages = "tcp/:3000"
+metrics = "tcp/:3002"
+
+[storage]
+type = "fs"
+
+[storage.fs]
+root = "/data"
+
+# Every host under the domain matches, but only pages.<domain> is routed
+# here. clone-url drops <user>, so pages.<domain>/<project>/ maps to
+# s0undy/<project>; uploads need a token with push access to that repo.
+[[wildcard]]
+domain = "${SECRET_DOMAIN}"
+clone-url = "https://git.${SECRET_DOMAIN}/s0undy/<project>.git"
+authorization = "forgejo"
+
+[limits]
+allowed-repository-url-prefixes = ["https://git.${SECRET_DOMAIN}/s0undy/"]

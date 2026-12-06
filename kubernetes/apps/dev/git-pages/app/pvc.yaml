@@ -1,0 +1,14 @@
+---
+# Published sites. Not backed up: every site is rebuilt and re-uploaded by
+# its repository's docs workflow.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: git-pages
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: ceph-rbd
