@@ -4,9 +4,10 @@ kind: ConfigMap
 metadata:
   name: coredns-custom
 data:
-  # Pods reach Forgejo through the in-cluster Envoy instead of Cloudflare,
-  # whose 100 MB request cap breaks registry pushes from CI jobs. Regex, not
-  # exact: pod lookups arrive search-expanded (git.<domain>.<ns>.svc...) and
-  # autopath resolves the remaining candidates past this plugin.
+  # Pods reach Forgejo and git-pages through the in-cluster Envoy instead of
+  # Cloudflare, whose 100 MB request cap breaks registry pushes from CI jobs.
+  # git-pages also calls the Forgejo API this way. Regex, not exact: pod
+  # lookups arrive search-expanded (git.<domain>.<ns>.svc...) and autopath
+  # resolves the remaining candidates past this plugin.
   forgejo.override: |
-    rewrite name regex ^git\.${SECRET_DOMAIN}\.(.*)$ envoy-external.network.svc.cluster.local. answer auto
+    rewrite name regex ^(git|pages)\.${SECRET_DOMAIN}\.(.*)$ envoy-external.network.svc.cluster.local. answer auto
