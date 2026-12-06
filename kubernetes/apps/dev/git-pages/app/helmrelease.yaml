@@ -21,6 +21,8 @@ spec:
             image:
               repository: codeberg.org/git-pages/git-pages
               tag: 0.10.2@sha256:8876d2f0cd9a4de95688dada633d206af067df85c80ec611b5cf7f861f58b973
+            # The image has no ENTRYPOINT, only CMD
+            command: ["git-pages"]
             args: ["-config", "/config/config.toml"]
             probes:
               liveness: &probes
