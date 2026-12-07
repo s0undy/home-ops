@@ -161,7 +161,7 @@ spec:
   http2:
     onInvalidMessage: TerminateStream
   # No http3: towonel forwards only TCP 443 with the client IP, so h3 from
-  # outside would fail or lose it (docs/TOWONEL.md, finding 5).
+  # outside would fail or lose it (docs/TOWONEL.md, "HTTP/3").
   # The towonel agent prepends PROXY v2. Optional because LAN clients
   # (UniFi DNS points external.* at the LoadBalancer) and in-cluster hairpin
   # traffic (CoreDNS rewrite) still connect without it.
