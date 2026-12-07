@@ -1,0 +1,12 @@
+---
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: towonel-agent
+spec:
+  endpoints:
+    # hub.${SECRET_DOMAIN} is a hand-made A record to the VPS
+    # (docs/TOWONEL.md); every external route CNAMEs to this name.
+    - dnsName: "external.${SECRET_DOMAIN}"
+      recordType: CNAME
+      targets: ["hub.${SECRET_DOMAIN}"]
