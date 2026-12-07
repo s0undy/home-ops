@@ -22,6 +22,12 @@ VPS hub :8443 (control plane, Let's Encrypt via TLS-ALPN-01)
 Versions: towonel 1.16.0 (`towonel-hub-caddy` image with Caddy 2.11.4, and
 agent chart), doco-cd 0.140.0.
 
+Status (2026-12-07): phases 1–3 are done and external traffic goes through
+towonel; Phase 4 is in progress. Verified after the cutover: public DNS
+for app hosts ends at the VPS (A and AAAA, DNS only), a phone on mobile
+data reached `echo` over IPv6, and Envoy saw the client's real address in
+`X-Forwarded-For`.
+
 ## What is already in the repo
 
 | Path | Purpose |
@@ -30,19 +36,20 @@ agent chart), doco-cd 0.140.0.
 | `vps/doco-cd/compose.yaml` | self-updating doco-cd, polls `main` every 5 min |
 | `vps/towonel/compose.yaml` | Caddy + hub + edge, host networking, `/data` volume |
 | `vps/towonel/Caddyfile` | layer4 SNI routing on :443, mounted over the image default |
-| `vps/towonel/secret.sops.env` | `TOWONEL_HUB_TLS_ACME_EMAIL` (placeholder) |
+| `vps/towonel/secret.sops.env` | `TOWONEL_HUB_TLS_ACME_EMAIL` |
 | `vps/age.key` | VPS age key, **gitignored**, local copy only |
 | `.sops.yaml` | rule for `vps/*.sops.env`: cluster key + VPS key |
-| `kubernetes/apps/network/towonel-agent/` | agent chart 1.16.0, not wired in yet |
-| `…/towonel-agent/app/secret.sops.yaml` | invite token (placeholder) |
+| `kubernetes/apps/network/towonel-agent/` | agent chart 1.16.0 (2 replicas) and the `external` DNSEndpoint |
+| `…/towonel-agent/app/secret.sops.yaml` | invite token |
 | `kubernetes/apps/network/envoy-gateway/app/envoy.yaml` | ClientTrafficPolicy split; `envoy-external` accepts optional PROXY v2 |
 
 The Envoy change is safe to merge on its own: `optional: true` keeps
 cloudflared, LAN and hairpin traffic working without a PROXY header.
 
-## Known unknowns
+## Findings
 
-These are not settled by the docs or the source; each has a check below.
+These were not settled by the docs and were checked against the source or
+the live setup.
 
 1. **Hub certificate (resolved).** The hub answers TLS-ALPN-01 only on
    its own listener (:8443); despite its name, `EdgeAlpnSolver` stores the
@@ -51,26 +58,54 @@ These are not settled by the docs or the source; each has a check below.
    so with upstream's default Caddyfile issuance fails with
    `urn:ietf:params:acme:error:connection`. Our Caddyfile routes
    `hub.josefssonit.se` on :443 to `127.0.0.1:8443` (no PROXY header).
-   Tested locally against Pebble with the 1.16.0 image; confirm in step 8.
-2. **No relay.** With `TOWONEL_HUB_RELAY_URL` unset the agent dials the edge's
-   advertised addresses directly. That should work from behind NAT since the
-   agent initiates, and is why the hub uses host networking (so it advertises
-   the public IP, not a Docker bridge IP). Fallbacks in step 13.
-3. **`hub.josefssonit.se` is covered by the agent's `*.josefssonit.se`
-   claim.** Normal hub traffic is on :8443 so this does not collide; only the
-   ACME challenge on :443 could. Same check as 1.
-4. **`TOWONEL_HUB_HEALTH_LISTEN_ADDR`** appears only in an upstream example
-   file; if the hub ignores it, port 9091 may listen publicly. The firewall
-   (step 2) covers that.
+   Tested locally against Pebble with the 1.16.0 image, then confirmed on
+   the VPS (Let's Encrypt production certificate).
+2. **No relay (resolved).** With `TOWONEL_HUB_RELAY_URL` unset the agent
+   dials the edge's advertised addresses directly; host networking makes the
+   hub advertise the public IP. Both agent pods established a direct QUIC
+   session from behind NAT, so none of the step 13 fallbacks are needed.
+3. **`hub.josefssonit.se` vs the agent's `*.josefssonit.se` claim
+   (resolved).** Caddy matches `@hub` before the edge route, so the hub's
+   name never reaches the edge; hub API traffic uses :8443 directly.
+4. **`TOWONEL_HUB_HEALTH_LISTEN_ADDR` (resolved).** The hub honours it and
+   logs `hub health/metrics listening` on `127.0.0.1:9091`. That port only
+   serves `/metrics`; the edge's `127.0.0.1:9090` serves `/health`. The
+   compose healthcheck uses both.
+5. **HTTP/3 (decided: off for `envoy-external`).** Possible, but not worth
+   it here. From the 1.16.0 source and README:
+   - The edge forwards UDP by port only (`agent.udpServices`), not by name,
+     so UDP 443 on the VPS would belong to the cluster and VPS-local sites
+     could not offer h3.
+   - Agents may publish UDP 443 when the hub sets
+     `TOWONEL_HUB_ALLOW_PRIVILEGED_PORTS=true` (`validate_listen_port` in
+     `hub/api/entries.rs`); that flag opens every port below 1024 to every
+     tenant. Operator reservations refuse 80 and 443 regardless
+     (`EDGE_LISTENER_PORTS` in `hub/api/ports.rs`).
+   - UDP services have no PROXY protocol option (`UdpServiceConfig` in
+     `towonel-agent/src/config.rs`), and Envoy cannot read PROXY on a QUIC
+     listener, so h3 requests would reach Envoy from the agent pod's IP.
+     Browsers prefer h3 once they see `alt-svc`, so most browser traffic
+     would lose its client IP.
+   - QUIC datagrams would ride inside the agent↔edge QUIC tunnel, so little
+     of h3's benefit survives to Envoy.
+6. **IPv6.** The VPS has `2a13:7c82:110:22::/64` on `eth0`, and `hub` has a
+   matching AAAA record; Caddy and the edge serve IPv6 clients with their
+   real address. HostUp shows the subnet as `2a13:7c82:110::/56` with the
+   gateway in block `00`, which suggests one /64 per VPS; ask HostUp before
+   using other addresses. The host address ends in `::` (all-zero interface
+   ID, the subnet-router anycast address); it works on a non-routing host,
+   but `::1` would be tidier if IPv6 problems ever show up.
 
 ## Phase 1: hub on the VPS
 
 1. Install Docker Engine with the compose plugin. Confirm the public IPv4 sits
    on an interface (`ip -4 addr`); host networking relies on it.
-2. Firewall: allow 22/tcp, 443/tcp, 8443/tcp and 51820/udp; deny everything
-   else inbound. With host networking the host firewall is the only filter.
-3. Cloudflare DNS: create `hub.josefssonit.se` A (and AAAA if used) → VPS IP,
-   **DNS only** (grey cloud). It is created by hand, not by external-dns.
+2. Firewall: allow 22/tcp, 80/tcp, 443/tcp, 8443/tcp and 51820/udp; deny
+   everything else inbound. With host networking the host firewall is the
+   only filter. 80/tcp only serves Caddy's HTTPS redirect (step 21).
+3. Cloudflare DNS: create `hub.josefssonit.se` A and AAAA → VPS IPs
+   (`64.112.124.252`, `2a13:7c82:110:22::`), **DNS only** (grey cloud).
+   They are created by hand, not by external-dns.
 4. Set the ACME contact, then commit and push all Phase 0/1 files:
 
    ```sh
@@ -210,15 +245,17 @@ Rollback: `git revert` the commit; cloudflared is still running.
     remain.
 20. HTTP/3: Envoy advertises h3, but the edge only forwards TCP 443, so
     browsers try UDP and fall back. Remove `http3: {}` from the
-    `envoy-external` policy, or forward UDP 443 through `agent.udpServices`
-    (needs `TOWONEL_HUB_ALLOW_PRIVILEGED_PORTS=true`; no client IP for h3).
-21. HTTP → HTTPS redirect from outside no longer exists (only :443 is
-    forwarded). The edge has `TOWONEL_EDGE_HTTP_LISTEN_ADDR` for Host-header
-    routing to the origin's :80; untested here.
-22. Renovate: confirm the dashboard picks up `vps/*/compose.yaml` (default
-    docker-compose manager) and the `towonel-agent` OCIRepository. Hub and
-    doco-cd updates then deploy on merge; the agent chart pins its image by
-    digest.
+    `envoy-external` policy; `envoy-internal` keeps it (see finding 5).
+21. HTTP → HTTPS redirect: Cloudflare used to do it; now a catch-all
+    `http://` site in `vps/towonel/Caddyfile` answers every name on :80
+    with a 301 to `https://{host}{uri}`. Needs 80/tcp open (step 2).
+    (The edge's `TOWONEL_EDGE_HTTP_LISTEN_ADDR` could instead route :80 by
+    Host header to Envoy's :80, but only to plain-HTTP origins and without
+    anything gained over a redirect.)
+22. Renovate (done): the dashboard lists both `vps/*/compose.yaml` files
+    (default docker-compose manager) and the `towonel-agent` chart. Hub and
+    doco-cd updates deploy on merge; the agent chart pins its image by
+    digest. Hub image and agent chart should move together.
 
 ## Phase 5 (separate): move DNS to HostUp
 
@@ -289,15 +326,16 @@ locally against the 1.16.0 image, with `tls internal` instead of ACME):
    	reverse_proxy 127.0.0.1:8080
    }
 
-   # Caddy's own redirect would point at :9443.
-   http://blog.example.se {
+   # Catch-all redirect, already in the file; it also covers local sites
+   # (Caddy's own redirect would point at :9443).
+   http:// {
    	redir https://{host}{uri} permanent
    }
    ```
 
    More sites: add their names to `@vps` and a site block each.
-3. Open 80/tcp in the firewall (HTTP-01 and the redirect) and point the
-   site's DNS at the VPS by hand.
+3. Point the site's DNS at the VPS by hand. 80/tcp is already open for
+   the redirect (and HTTP-01).
 4. Check: `caddy validate` passes (run it from the image with the file
    mounted), the site serves a Let's Encrypt certificate, and a cluster
    hostname still reaches Envoy.
@@ -322,9 +360,12 @@ Envoy and the VPS are directly exposed.
   `/usr/local/bin/entrypoint.sh`, image env (edge on `127.0.0.1:4443`, PROXY
   v2), healthcheck, `caddy list-modules`
 - towonel v1.16.0 source (mirror of record:
-  <https://git.ow-ops.eu/towonel/towonel>): `crates/towonel-node/src/hub/acme.rs`
-  (`EdgeAlpnSolver`), `crates/towonel-node/src/edge/mod.rs`
-  (`prepare_connection`), `examples/node.env.example`
+  <https://git.ow-ops.eu/towonel/towonel>):
+  `crates/towonel-node/src/hub/acme.rs` (`EdgeAlpnSolver`), `crates/towonel-node/src/edge/mod.rs`
+  (`prepare_connection`), `crates/towonel-node/src/hub/api/{entries,ports}.rs`,
+  `crates/towonel-node/src/admin/mod.rs` (CLI defaults),
+  `crates/towonel-agent/src/config.rs`, `examples/node.env.example`,
+  `README.md` (raw TCP/UDP services)
 - doco-cd: <https://doco.cd/latest/> (Getting-Started, Poll-Settings,
   Deploy-Settings, Advanced/Encryption, Advanced/Self-Updating) and
   <https://github.com/kimdre/doco-cd/tree/main/examples/self-updating>
