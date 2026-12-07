@@ -1,0 +1,3 @@
+# yaml-language-server: $schema=https://doco.cd/latest/schemas/deploy.schema.json
+# The self-update hands over to a new container before the old one exits.
+timeout: 120

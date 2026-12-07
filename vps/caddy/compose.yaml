@@ -1,0 +1,44 @@
+---
+services:
+  caddy:
+    image: ghcr.io/bjw-s-labs/caddy-l4:2.11.9@sha256:2ca65102e513f59fa431f1eea31c30e089893407a30557f0c9b36c7006d4967b
+    container_name: caddy
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    ports:
+      - 80:80/tcp
+      - 443:443/tcp
+      - 8443:8443/tcp
+    # ACME_EMAIL, decrypted by doco-cd.
+    env_file: secret.sops.env
+    volumes:
+      - data:/data
+      - config:/config
+      # doco-cd recreates the container when this file changes.
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  data:
+  config:
+
+# Shared with the towonel stack. IPv6 makes Docker NAT published ports over
+# IPv6 too; an IPv4-only network hands IPv6 clients to docker-proxy, which
+# hides their address. The subnets are trusted in towonel/compose.yaml.
+networks:
+  default:
+    name: edge
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: 10.250.0.0/24
+        - subnet: fd00:ed9e::/64

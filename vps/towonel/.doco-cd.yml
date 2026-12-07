@@ -1,0 +1,3 @@
+# yaml-language-server: $schema=https://doco.cd/latest/schemas/deploy.schema.json
+# The caddy stack creates the edge network this stack joins.
+depends_on: [caddy]
