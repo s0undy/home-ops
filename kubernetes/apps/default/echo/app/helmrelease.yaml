@@ -11,7 +11,7 @@ spec:
   values:
     config:
       # Response shaping (echo-delay / echo-code / echo-header) is off: echo is public
-      # via the Cloudflare tunnel and echo-delay would let anyone hold connections open.
+      # via towonel and echo-delay would let anyone hold connections open.
       commandsEnabled: false
       # X-Forwarded-For is only trusted from the pod and node networks, so the echoed
       # client IP and protocol reflect the real caller rather than Envoy's pod IP.
