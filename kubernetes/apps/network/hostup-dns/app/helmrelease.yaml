@@ -32,7 +32,7 @@ spec:
       - --txt-wildcard-replacement=wildcard
       - --webhook-provider-write-timeout=55s
       # Test only: NS still points at Cloudflare, so every record is
-      # forced to a TEST-NET-1 address instead of the tunnel CNAME.
+      # forced to a TEST-NET-1 address instead of the external CNAME.
       - --default-targets=192.0.2.1
       - --force-default-targets
     triggerLoopOnEvent: true

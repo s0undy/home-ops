@@ -32,7 +32,7 @@ If you find this interesting and want to get started doing something similar I c
 - [Cert-manager](https://github.com/cert-manager/cert-manager): Requests SSL certificates from [Let's Encrypt](https://letsencrypt.org/).
 - [Envoy Gateway](https://github.com/envoyproxy/gateway): Gateway API implementation serving as the point of entry to the cluster.
 - [External-DNS](https://github.com/kubernetes-sigs/external-dns): Automatically syncs DNS records, one instance towards Cloudflare and one towards my UDM Pro using the [UniFi webhook provider](https://github.com/kashalls/external-dns-unifi-webhook).
-- [Cloudflared](https://github.com/cloudflare/cloudflared): Secure access to certain routes via Cloudflare tunnel.
+- [towonel](https://towonel.dev/docs/): Self-hosted TLS passthrough tunnel from a VPS into the cluster, routing by SNI so TLS still terminates on Envoy. The VPS side is deployed with [doco-cd](https://doco.cd).
 - [Rook-Ceph](https://github.com/rook/rook): Consumes the external Ceph cluster running on the Proxmox hosts for persistent block and file storage.
 - [Multus](https://github.com/k8snetworkplumbingwg/multus-cni): Attaches a dedicated VPN network to the pods that need it.
 - [CloudNativePG](https://github.com/cloudnative-pg/cloudnative-pg): PostgreSQL for applications, with backups handled by [Barman Cloud](https://github.com/cloudnative-pg/plugin-barman-cloud).
@@ -46,13 +46,14 @@ The repository should look something like this. (Subject to change)
 ```
 📁 .github            # Github workflows and Renovate config
 📁 bootstrap          # Contains necessary bootstrap components
-📁 docs               # Runbooks: BOOTSTRAP.md, PROXMOX-MONITORING.md, TRUENAS-MONITORING.md, ACTIONS-RUNNERS.md
+📁 docs               # Runbooks: BOOTSTRAP.md, TOWONEL.md, PROXMOX-MONITORING.md, TRUENAS-MONITORING.md, ACTIONS-RUNNERS.md
 📁 kubernetes
 └── 📁 apps           # Contains all applications and resources that flux will apply
 └── 📁 components     # Re-usable kustomize components
 └── 📁 flux           # Core flux configuration
 📁 scripts            # Useful scripts
 📁 talos              # Talos configuration managed with topf
+📁 vps                # Docker Compose stacks for the VPS, deployed by doco-cd
 ```
 
 ### Short workflow
@@ -71,7 +72,7 @@ Flux recursively searches the `kubernetes/` directory for the most top level `ku
 ## 🌐 DNS
 
 ### Cluster/Public
-In the cluster, I run [ExternalDNS](https://github.com/kubernetes-sigs/external-dns), which creates DNS records in Cloudflare for `HTTPRoutes` attached to the external gateway. Those routes are then reachable from the internet through a [Cloudflare tunnel](https://www.cloudflare.com/products/tunnel/).
+In the cluster, I run [ExternalDNS](https://github.com/kubernetes-sigs/external-dns), which creates DNS-only records in Cloudflare for `HTTPRoutes` attached to the external gateway. They all point at a VPS running [towonel](https://towonel.dev/docs/), which forwards the TLS connections, unterminated and with the client's real IP, to the external gateway through a tunnel the cluster dials out. See [docs/TOWONEL.md](docs/TOWONEL.md).
 
 ### Home DNS
 Devices on the LAN use my UDM Pro as their DNS server. A second instance of ExternalDNS uses the [ExternalDNS webhook provider for UniFi](https://github.com/kashalls/external-dns-unifi-webhook) to automagically create DNS records on the UDM Pro for `HTTPRoutes` attached to the internal gateway, allowing me to access resources published from the cluster.
@@ -81,7 +82,7 @@ Most of my infrastructure is self-hosted, however certain parts are easier and s
 
 | Service                                         | Use                                                               | Cost                |
 |-------------------------------------------------|-------------------------------------------------------------------|---------------------|
-| [Cloudflare](https://www.cloudflare.com/)       | DNS and Cloudflare tunnel                                         | Free                |
+| [Cloudflare](https://www.cloudflare.com/)       | DNS                                                               | Free                |
 | [HOSTUP](https://hostup.se/)                    | Domain registrar                                                  | 125kr/year(12$)     |
 | [GitHub](https://github.com/)                   | Git, CI/CD                                                        | Free                |
 |                                                 |                                                                   | Total: ~12kr/mo(1$) |

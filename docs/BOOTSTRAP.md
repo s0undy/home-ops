@@ -6,6 +6,7 @@ A runbook for bringing this cluster up from scratch and keeping it maintained. A
 
 - [Prerequisites](#-prerequisites)
 - [Cloudflare configuration](#-cloudflare-configuration)
+- [VPS (towonel)](#-vps-towonel)
 - [Bootstrap the cluster](#-bootstrap-the-cluster)
 - [GitHub webhook](#-github-webhook)
 - [Talos & Kubernetes maintenance](#️-talos--kubernetes-maintenance)
@@ -38,20 +39,19 @@ A runbook for bringing this cluster up from scratch and keeping it maintained. A
 > [!WARNING]
 > If any of the commands fail with `command not found` or `unknown command` it means `mise` is either not installed, activated, or configured incorrectly.
 
-1. Create a Cloudflare API token for use with cloudflared and external-dns by reviewing the official [documentation](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/) and following the instructions below.
+1. Create a Cloudflare API token for use with external-dns and cert-manager by reviewing the official [documentation](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/) and following the instructions below.
 
    - Click the blue `Use template` button for the `Edit zone DNS` template.
    - Name your token `kubernetes`.
-   - Under `Permissions`, click `+ Add More` and add permissions `Zone - DNS - Edit` and `Account - Cloudflare Tunnel - Read`.
-   - Limit the permissions to a specific account and/or zone resources, then click `Continue to Summary` and `Create Token`.
+   - Limit the permissions to a specific zone resource, then click `Continue to Summary` and `Create Token`.
    - **Save this token somewhere safe**, you will need it later on.
 
-2. Create the Cloudflare Tunnel:
+## 🌍 VPS (towonel)
 
-    ```sh
-    cloudflared tunnel login
-    cloudflared tunnel create --credentials-file cloudflare-tunnel.json kubernetes
-    ```
+Public traffic reaches the cluster through [towonel](https://towonel.dev/docs/): a hub and edge on a VPS (`hub.${SECRET_DOMAIN}`) receive TLS on `:443` and pass it, unterminated, to `envoy-external` over a tunnel the in-cluster agent dials out. The VPS is deployed by [doco-cd](https://doco.cd) from `vps/` and lives independently of the cluster.
+
+- **Rebuilding only the cluster:** nothing to do. The agent reads its invite token from `kubernetes/apps/network/towonel-agent/app/secret.sops.yaml` and redeems it on every start, so a fresh cluster reconnects as long as the hub keeps its `/data` volume.
+- **Setting up a new VPS:** follow [TOWONEL.md](TOWONEL.md) Phase 1 (Docker, firewall, the hand-made `hub` A/AAAA records, the VPS age key and a one-off doco-cd bootstrap). A new hub needs a new invite, so update the agent's secret afterwards (Phase 1 step 10, Phase 2 step 11).
 
 ## 🥾 Bootstrap the cluster
 
