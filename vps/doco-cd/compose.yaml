@@ -1,0 +1,33 @@
+---
+services:
+  doco-cd:
+    # No container_name or host ports, so self-update can scale out.
+    image: ghcr.io/kimdre/doco-cd:0.140.0@sha256:4c58275c9d9e6f4afd76e7613751eff40698c9dd180fbfb1353f000b074254ce
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Stockholm
+      SELF_UPDATE_ENABLED: "true"
+      SELF_UPDATE_STRATEGY: auto
+      DEPLOY_CONFIG_BASE_DIR: vps/
+      SOPS_AGE_KEY_FILE: /run/secrets/sops_age_key
+      POLL_CONFIG: |
+        - url: https://github.com/s0undy/home-ops.git
+          reference: main
+          interval: 300
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - data:/data
+    secrets:
+      - sops_age_key
+    healthcheck:
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+volumes:
+  data:
+
+secrets:
+  sops_age_key:
+    file: /opt/doco-cd/age.key

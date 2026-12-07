@@ -1,0 +1,38 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: towonel-agent
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: towonel-agent
+  interval: 1h
+  values:
+    agent:
+      inviteTokenSecret:
+        name: towonel-agent-secret
+      # TLS passthrough: clients terminate TLS on envoy-external with the
+      # cert-manager wildcard; the agent prepends PROXY v2.
+      services:
+        - hostname: "${SECRET_DOMAIN}"
+          origin: envoy-external.network.svc.cluster.local:443
+        - hostname: "*.${SECRET_DOMAIN}"
+          origin: envoy-external.network.svc.cluster.local:443
+    controllers:
+      main:
+        annotations:
+          reloader.stakater.com/auto: "true"
+    serviceMonitor:
+      main:
+        enabled: true
+    monitoring:
+      prometheusRule:
+        enabled: true
+      dashboards:
+        enabled: true
+        grafanaOperator:
+          enabled: true
+          matchLabels:
+            dashboards: grafana

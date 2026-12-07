@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://doco.cd/latest/schemas/deploy.schema.json
+# doco-cd deploys itself from this repo: the stack and service names must
+# match the project created by the bootstrap (see docs/TOWONEL.md).
+name: doco-cd
+working_dir: vps/doco-cd
+compose_files: [compose.yaml]
+timeout: 120
+---
+name: towonel
+working_dir: vps/towonel
+compose_files: [compose.yaml]

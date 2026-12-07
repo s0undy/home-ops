@@ -1,0 +1,33 @@
+---
+services:
+  towonel:
+    # Bundled Caddy (layer4) on :443 in front of towonel; see Caddyfile.
+    image: git.ow-ops.eu/towonel/towonel-hub-caddy:1.16.0@sha256:fd0864ad6bbbd56849bdc61adb526b29241843d7a7fc53aa189cb4ec3951427f
+    container_name: towonel
+    restart: unless-stopped
+    # Host networking lets iroh advertise the VPS public IP to agents and
+    # Caddy see real client addresses.
+    network_mode: host
+    # Caddy binds :80/:443 through a file capability.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      RUST_LOG: info
+      TOWONEL_HUB_PUBLIC_URL: https://hub.josefssonit.se:8443
+      TOWONEL_EDGE_ADVERTISED_ADDRESSES: hub.josefssonit.se:443
+      # Image defaults, pinned here because the Caddyfile depends on them.
+      # Loopback only: the edge trusts any PROXY v2 header from it.
+      TOWONEL_EDGE_LISTEN_ADDR: 127.0.0.1:4443
+      TOWONEL_EDGE_PROXY_PROTOCOL: "true"
+      # Health/metrics would otherwise listen on 0.0.0.0 in host mode.
+      TOWONEL_EDGE_HEALTH_LISTEN_ADDR: 127.0.0.1:9090
+      TOWONEL_HUB_HEALTH_LISTEN_ADDR: 127.0.0.1:9091
+    # TOWONEL_HUB_TLS_ACME_EMAIL, decrypted by doco-cd.
+    env_file: secret.sops.env
+    volumes:
+      - data:/data
+      # doco-cd recreates the container when this file changes.
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+
+volumes:
+  data:

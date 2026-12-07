@@ -1,0 +1,18 @@
+{
+	admin off
+
+	# Caddy owns :443 so other sites can share it (docs/TOWONEL.md, "Other
+	# sites on the VPS"). TLS for towonel hostnames, the hub's ACME
+	# challenge included, passes through to the edge with PROXY v2.
+	layer4 {
+		:443 {
+			@tls tls
+			route @tls {
+				proxy {
+					upstream 127.0.0.1:4443
+					proxy_protocol v2
+				}
+			}
+		}
+	}
+}
