@@ -48,7 +48,7 @@ A runbook for bringing this cluster up from scratch and keeping it maintained. A
 
 ## 🌍 VPS (towonel)
 
-Public traffic reaches the cluster through [towonel](https://towonel.dev/docs/): a hub and edge on a VPS (`hub.${SECRET_DOMAIN}`) receive TLS on `:443` and pass it, unterminated, to `envoy-external` over a tunnel the in-cluster agent dials out. The VPS is deployed by [doco-cd](https://doco.cd) from `vps/` and lives independently of the cluster.
+Public traffic reaches the cluster through [towonel](https://towonel.dev/docs/): on a VPS (`hub.${SECRET_DOMAIN}`), Caddy receives TLS on `:443` and hands it to the towonel edge, which passes it, unterminated, to `envoy-external` over a tunnel the in-cluster agent dials out. The VPS is deployed by [doco-cd](https://doco.cd) from `vps/` and lives independently of the cluster.
 
 - **Rebuilding only the cluster:** nothing to do. The agent reads its invite token from `kubernetes/apps/network/towonel-agent/app/secret.sops.yaml` and redeems it on every start, so a fresh cluster reconnects as long as the hub keeps its `/data` volume.
 - **Setting up a new VPS:** follow [Setting up the VPS](TOWONEL.md#setting-up-the-vps) (Docker, firewall, the hand-made `hub` A/AAAA records, the VPS age key and a one-off doco-cd bootstrap). A new hub needs a new invite, so update the agent's secret afterwards ([Connecting the agent](TOWONEL.md#connecting-the-agent)).

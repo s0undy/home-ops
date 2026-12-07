@@ -58,10 +58,11 @@ routes:
 | :8443 | `hub.josefssonit.se` | TLS terminated, then hub `towonel:8443` over HTTP |
 | :80 | any host | `301` to `https://{host}{uri}`; ACME HTTP-01 first |
 
-Agents and the CLI use `https://hub.josefssonit.se:8443`: the URL is baked
-into the invite token. Caddy holds the hub's Let's Encrypt certificate; the
-hub runs without TLS (no `TOWONEL_HUB_TLS_ACME_EMAIL`) and takes the client
-address from `X-Forwarded-For` because the `edge` subnets are listed in
+Agents use `https://hub.josefssonit.se:8443`: the URL is baked into the
+invite token (see [Hub on :8443](#hub-on-8443)). Caddy holds the hub's
+Let's Encrypt certificate; the hub runs without TLS (no
+`TOWONEL_HUB_TLS_ACME_EMAIL`) and takes the client address from
+`X-Forwarded-For` because the `edge` subnets are listed in
 `TOWONEL_HUB_TRUSTED_PROXIES`. Its rate limit is per client address, so
 that list must keep matching the network.
 
@@ -72,9 +73,11 @@ The network has IPv6 so that Docker NATs published ports over IPv6 too. On
 an IPv4-only network, Docker maps the host's IPv6 ports to the container's
 IPv4 address, and IPv6 clients would lose their address.
 
-Firewall: 22/tcp, 80/tcp, 443/tcp, 8443/tcp and 51820/udp (iroh) inbound;
-everything else denied. Docker's own rules accept published ports ahead of
-a host firewall such as ufw, so publish nothing else.
+Firewall (ufw): 22/tcp, 80/tcp, 443/tcp, 8443/tcp and 51820/udp (iroh)
+inbound; everything else denied. ufw filters only traffic to the host
+itself: Docker DNATs published ports to the containers and accepts them in
+its own forward rules, so a published port is open whatever ufw says.
+Publish nothing beyond the ports above.
 
 Health: the edge serves `/health` on `127.0.0.1:9090`, the hub `/v1/health`
 on :8443 (plain HTTP). The compose healthcheck uses both; the image's own
@@ -83,8 +86,9 @@ check speaks HTTPS and would fail.
 doco-cd polls `main` every 5 minutes and redeploys what changed under
 `vps/`. It finds the stacks by directory (`auto_discovery`) and removes a
 stack whose directory is deleted, keeping its volumes. towonel deploys after
-caddy (`depends_on`). A change to the Caddyfile recreates only Caddy, which
-drops the tunnel for a few seconds until the agents reconnect.
+caddy (`depends_on`). A change to the Caddyfile recreates only Caddy, and a
+new towonel image only towonel; either drops the tunnel for a few seconds
+until the agents reconnect.
 
 ### DNS
 
@@ -116,8 +120,8 @@ From an empty VPS to a running hub:
 
 1. Install Docker Engine with the compose plugin. The public IPv4 and IPv6
    addresses must sit on an interface (`ip addr`).
-2. Set up the firewall as listed above. Docker needs ip6tables, which
-   recent versions enable by default (`docker info` lists it).
+2. Set up ufw as listed above. Leave Docker's `ip6tables` setting at its
+   default (on); step 6 checks it.
 3. Create the hub's A and AAAA records in Cloudflare (DNS only).
 4. Copy the VPS age key:
 
@@ -128,12 +132,12 @@ From an empty VPS to a running hub:
 
    If doco-cd logs a permission error reading `/run/secrets/sops_age_key`,
    loosen the file's mode (`chmod 644`).
-5. Bootstrap doco-cd once. It creates the `doco-cd` stack, which then
-   deploys `towonel`; never run it again on the same host:
+5. Bootstrap doco-cd once. It deploys every stack under `vps/` (`caddy`,
+   then `towonel`) and the `doco-cd` stack that keeps itself up to date from
+   then on; never run it again on the same host:
 
    ```sh
    docker volume create doco-cd_data
-   # the remaining stacks are found by auto-discovery
    docker run --rm \
      -v /var/run/docker.sock:/var/run/docker.sock \
      -v doco-cd_data:/data \
@@ -146,12 +150,18 @@ From an empty VPS to a running hub:
      ghcr.io/kimdre/doco-cd:0.140.0 apply-self --bootstrap
    ```
 
-6. Check: `docker compose ls` lists `caddy`, `doco-cd` and `towonel`,
-   `docker ps` shows `towonel` as healthy, `docker logs caddy` shows the hub
-   certificate obtained, and from outside
-   `curl -fsS https://hub.josefssonit.se:8443/v1/health` answers `ok`.
-7. Create the invite. One invite is one tenant, and hostnames cannot be
-   added later:
+6. Check:
+   - `docker compose ls` lists `caddy`, `doco-cd` and `towonel`, and
+     `docker ps` shows `towonel` as healthy.
+   - `docker logs caddy` shows `certificate obtained successfully` for
+     `hub.josefssonit.se`.
+   - `ip6tables -t nat -S DOCKER` has DNAT rules for ports 80, 443, 8443
+     and 51820 to `fd00:ed9e::` addresses. Without them, IPv6 clients go
+     through docker-proxy and lose their address.
+   - From outside, `curl -fsS https://hub.josefssonit.se:8443/v1/health`
+     answers `"status":"ok"`.
+7. Create the invite. One invite is one tenant; more hostnames can be added
+   later with `towonel invite add-hostnames --id <invite-id>`:
 
    ```sh
    docker exec -e TOWONEL_HUB_OPERATOR_API_KEY_PATH=/data/operator.key \
@@ -182,13 +192,17 @@ From an empty VPS to a running hub:
      https://echo.josefssonit.se/ | jq '.headers["X-Forwarded-For"]'
    ```
 
-   Expect the wildcard certificate and your public IP.
+   Expect the wildcard certificate and your public IP. Repeat over IPv6
+   from a host that has it (`curl -6`, address
+   `[2a13:7c82:110:22::]`), or open the site on a phone on mobile data:
+   Envoy's access log (`downstream_remote_address`) should show the
+   client's own IPv6 address, never `10.250.0.1` or `fd00:ed9e::1`.
 
 If an agent cannot connect, try in order: `disableUdpGso: true` (pod
 datapaths that drop offloaded UDP sends), `hostNetwork: true`, then an iroh
 relay on the VPS with `TOWONEL_HUB_RELAY_URL`
 (<https://towonel.dev/docs/self-hosted/relay/>; its default :8443 clashes
-with the hub, so remap it).
+with Caddy's hub port, so remap it).
 
 ## Operations
 
@@ -204,8 +218,22 @@ with the hub, so remap it).
 
   Store the archive like a secret, off the VPS.
 - **Updates:** merge the Renovate PRs. The VPS images deploy through
-  doco-cd within 5 minutes; the agent chart through Flux. To deploy at once,
-  `docker kill --signal=HUP` the doco-cd container.
+  doco-cd within 5 minutes; the agent chart through Flux. To deploy at once
+  (the container's name changes with every self-update):
+
+  ```sh
+  docker kill --signal=HUP \
+    $(docker ps -qf label=com.docker.compose.project=doco-cd)
+  ```
+
+- **Admin commands:** run them in the towonel container with the operator
+  key path:
+
+  ```sh
+  docker exec -e TOWONEL_HUB_OPERATOR_API_KEY_PATH=/data/operator.key \
+    towonel towonel invite list
+  ```
+
 - **Certificate problems:** `docker logs caddy`. For testing, add
   `acme_ca https://acme-staging-v02.api.letsencrypt.org/directory` to the
   Caddyfile's global block. Let's Encrypt allows 5 failed validations per
@@ -214,10 +242,13 @@ with the hub, so remap it).
 
   ```sh
   curl -fsS https://hub.josefssonit.se:8443/v1/health
-  curl -sI http://echo.josefssonit.se/x   # 301 to https, Server: Caddy
+  curl -fsS https://hub.josefssonit.se/v1/health   # via :443
+  curl -sI --resolve echo.josefssonit.se:80:64.112.124.252 \
+    http://echo.josefssonit.se/x   # 301 to https, Server: Caddy
   ```
 
-  Run them from outside the LAN, or add `--resolve` with the VPS address.
+  On the LAN, UniFi DNS sends cluster hostnames straight to Envoy, so keep
+  `--resolve` for them; `hub` resolves to the VPS everywhere.
 
 ## Other sites on the VPS
 
@@ -249,10 +280,11 @@ To add a site:
    mounted), the site serves a Let's Encrypt certificate, and a cluster
    hostname still reaches Envoy.
 
-Mail does not need :443: SMTP (25/465/587) and IMAP (993) get their own
-firewall rules; only webmail, admin UI, autoconfig or MTA-STS go through
-Caddy as sites. Confirm outbound port 25 is open and reverse DNS (PTR) can
-be set before running mail here.
+Mail does not need :443: the mail stack publishes SMTP (25/465/587) and
+IMAP (993) itself, which opens them regardless of ufw (add the ufw rules
+anyway, to keep the list above true). Only webmail, admin UI, autoconfig
+or MTA-STS go through Caddy as sites. Confirm outbound port 25 is open
+and reverse DNS (PTR) can be set before running mail here.
 
 ## Decisions and limitations
 
@@ -268,9 +300,27 @@ never pass. Caddy can answer HTTP-01 on :80 and TLS-ALPN-01 on :443 (the
 
 The invite token carries `https://hub.josefssonit.se:8443`, and agents
 redeem it on every start, so Caddy keeps serving the hub on :8443. The hub
-already answers on :443. To close :8443, set `TOWONEL_HUB_PUBLIC_URL` to
-`https://hub.josefssonit.se`, create a new invite, give it to the agents,
-then drop the port from the caddy stack and the firewall.
+already answers on :443. The hub refuses a second invite for hostnames a
+tenant already owns, so closing :8443 means a short outage:
+
+1. Set `TOWONEL_HUB_PUBLIC_URL` to `https://hub.josefssonit.se` and let
+   doco-cd deploy it (new invites carry the new URL).
+2. `towonel invite revoke --id <old-invite-id>` (from `invite list`); this
+   removes the tenant and its routes, and the tunnel stops.
+3. Create the new invite with the same hostnames, put the token in the
+   agent's secret and reconcile ([Connecting the agent](#connecting-the-agent)).
+4. Remove `8443` from `vps/caddy/compose.yaml` and the ufw rules.
+
+### Shared `edge` network
+
+Caddy and towonel run on a user-defined bridge rather than host networking,
+so each image updates on its own and only the listed ports are published.
+The caddy stack owns the network; towonel joins it as `external` and
+deploys after it. The subnets are fixed because towonel trusts them for
+PROXY headers and `X-Forwarded-For`: changing them means editing both
+compose files and recreating the network with both stacks down. iroh needs
+no public IP setting: agents dial the host in
+`TOWONEL_EDGE_ADVERTISED_ADDRESSES` on UDP 51820.
 
 ### PROXY protocol stays optional
 
@@ -331,8 +381,10 @@ the VPS are directly exposed.
   `crates/towonel-node/src/config.rs` (trusted proxies, PROXY trust),
   `crates/towonel-node/src/lib.rs` (`edge_advertised_addresses`),
   `crates/towonel-common/src/invite.rs` (hub URL in the token),
+  `crates/towonel-node/src/hub/api/invites.rs` (hostname conflicts),
   `crates/towonel-agent/src/config.rs`, `examples/node.env.example`,
-  `Dockerfile.node`, `README.md` (raw TCP/UDP services)
+  `Dockerfile.node`, `README.md` (raw TCP/UDP services, managing tenants
+  and invites)
 - doco-cd: <https://doco.cd/latest/> (Getting-Started, Deploy-Settings
   incl. auto-discovery and dependencies, Poll-Settings, Artifact-Storage,
   App-Settings, Docker-Settings, Self-Updating) and
