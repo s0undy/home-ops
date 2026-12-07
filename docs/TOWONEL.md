@@ -124,9 +124,15 @@ These are not settled by the docs or the source; each has a check below.
     is no operator command to add more later):
 
     ```sh
-    docker exec towonel towonel invite create --name home-ops \
-      --hostnames 'josefssonit.se,*.josefssonit.se'
+    docker exec -e TOWONEL_HUB_OPERATOR_API_KEY_PATH=/data/operator.key \
+      towonel towonel invite create \
+      --hub-url https://hub.josefssonit.se:8443 \
+      --name home-ops --hostnames 'josefssonit.se,*.josefssonit.se'
     ```
+
+    The CLI's defaults do not fit this container: it looks for
+    `operator.key` in the working directory and talks plain HTTP to
+    `127.0.0.1:8443`, which is TLS once ACME is on.
 
     Keep the printed `tt_inv_2_…` token for step 11.
 
