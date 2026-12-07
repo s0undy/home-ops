@@ -23,3 +23,9 @@
 		}
 	}
 }
+
+# Nothing serves plain HTTP; send every name to HTTPS (Cloudflare did this
+# before the cutover).
+http:// {
+	redir https://{host}{uri} permanent
+}
