@@ -2,10 +2,17 @@
 	admin off
 
 	# Caddy owns :443 so other sites can share it (docs/TOWONEL.md, "Other
-	# sites on the VPS"). TLS for towonel hostnames, the hub's ACME
-	# challenge included, passes through to the edge with PROXY v2.
+	# sites on the VPS").
 	layer4 {
 		:443 {
+			# The hub answers its TLS-ALPN-01 challenge only on its own
+			# listener, and Let's Encrypt validates only on :443. The hub
+			# does not read PROXY headers.
+			@hub tls sni hub.josefssonit.se
+			route @hub {
+				proxy 127.0.0.1:8443
+			}
+			# Everything else goes to the edge.
 			@tls tls
 			route @tls {
 				proxy {

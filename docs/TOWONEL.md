@@ -10,7 +10,8 @@ Envoy sees the real client IP.
 The container is the bundled-Caddy image (`towonel-hub-caddy`): Caddy
 (layer4) owns :443 and passes TLS through by SNI to the edge on
 `127.0.0.1:4443` with PROXY v2, so other sites can share :443 (see
-[Other sites on the VPS](#other-sites-on-the-vps)).
+[Other sites on the VPS](#other-sites-on-the-vps)). `hub.josefssonit.se`
+on :443 goes to the hub's own listener instead (see unknown 1).
 
 ```text
 client ──TLS:443──▶ VPS Caddy ──PROXY v2──▶ edge 127.0.0.1:4443
@@ -43,12 +44,14 @@ cloudflared, LAN and hairpin traffic working without a PROXY header.
 
 These are not settled by the docs or the source; each has a check below.
 
-1. **Hub certificate.** The hub runs ACME TLS-ALPN-01 for its API on :8443,
-   but Let's Encrypt only validates on :443. The source names the solver
-   `EdgeAlpnSolver`, suggesting the edge answers the challenge, and the
-   image's default Caddyfile says towonel still handles ACME behind Caddy.
-   (The hub/docker docs page claims Caddy terminates TLS in this image; the
-   shipped Caddyfile does not.) Verified only by trying (step 8).
+1. **Hub certificate (resolved).** The hub answers TLS-ALPN-01 only on
+   its own listener (:8443); despite its name, `EdgeAlpnSolver` stores the
+   challenge certificate in the hub's resolver, and the edge closes any
+   hostname without a tenant route. Let's Encrypt validates only on :443,
+   so with upstream's default Caddyfile issuance fails with
+   `urn:ietf:params:acme:error:connection`. Our Caddyfile routes
+   `hub.josefssonit.se` on :443 to `127.0.0.1:8443` (no PROXY header).
+   Tested locally against Pebble with the 1.16.0 image; confirm in step 8.
 2. **No relay.** With `TOWONEL_HUB_RELAY_URL` unset the agent dials the edge's
    advertised addresses directly. That should work from behind NAT since the
    agent initiates, and is why the hub uses host networking (so it advertises
@@ -109,10 +112,11 @@ These are not settled by the docs or the source; each has a check below.
    - From outside: `curl -fsS https://hub.josefssonit.se:8443/v1/health`.
 
    If issuance fails, add `TOWONEL_HUB_TLS_ACME_STAGING: "true"` while
-   debugging to avoid Let's Encrypt rate limits. If TLS-ALPN-01 cannot work
-   here at all (unknown 1), stop and revisit. First rule out Caddy: the
-   challenge must reach the edge, so `hub.josefssonit.se` must not match a
-   VPS-local site route in the Caddyfile.
+   debugging to avoid Let's Encrypt rate limits (5 failed validations per
+   hostname per hour). The challenge must reach the hub: check that the
+   `@hub` route in the Caddyfile comes first and names the hub's host.
+   The image's own healthcheck (plain HTTP to :8443) can never pass with
+   ACME on; compose overrides it with the loopback health endpoints.
 9. Back up the `towonel_data` volume (`hub.db`, `node.key`, `operator.key`,
    `invite_hash.key`). Losing `node.key` forces every agent to re-trust the
    hub.
@@ -252,6 +256,10 @@ locally against the 1.16.0 image, with `tls internal` instead of ACME):
    	}
    	layer4 {
    		:443 {
+   			@hub tls sni hub.josefssonit.se
+   			route @hub {
+   				proxy 127.0.0.1:8443
+   			}
    			@vps tls sni blog.example.se
    			route @vps {
    				proxy {
@@ -306,7 +314,11 @@ Envoy and the VPS are directly exposed.
   `deploy/hub-caddy/`, `crates/towonel-node/src/hub/acme.rs`)
 - `towonel-hub-caddy:1.16.0` image contents: `/etc/caddy/Caddyfile`,
   `/usr/local/bin/entrypoint.sh`, image env (edge on `127.0.0.1:4443`, PROXY
-  v2), `caddy list-modules`
+  v2), healthcheck, `caddy list-modules`
+- towonel v1.16.0 source (mirror of record:
+  <https://git.ow-ops.eu/towonel/towonel>): `crates/towonel-node/src/hub/acme.rs`
+  (`EdgeAlpnSolver`), `crates/towonel-node/src/edge/mod.rs`
+  (`prepare_connection`), `examples/node.env.example`
 - doco-cd: <https://doco.cd/latest/> (Getting-Started, Poll-Settings,
   Deploy-Settings, Advanced/Encryption, Advanced/Self-Updating) and
   <https://github.com/kimdre/doco-cd/tree/main/examples/self-updating>
