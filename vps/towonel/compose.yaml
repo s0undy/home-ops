@@ -22,6 +22,15 @@ services:
       # Health/metrics would otherwise listen on 0.0.0.0 in host mode.
       TOWONEL_EDGE_HEALTH_LISTEN_ADDR: 127.0.0.1:9090
       TOWONEL_HUB_HEALTH_LISTEN_ADDR: 127.0.0.1:9091
+    # The image's check curls http://localhost:8443, which is TLS (or silent
+    # until a certificate exists) once ACME is on, so it never passes. The
+    # hub exposes only /metrics on its health port.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS -m 2 -o /dev/null http://127.0.0.1:9090/health &&
+          curl -fsS -m 2 -o /dev/null http://127.0.0.1:9091/metrics
     # TOWONEL_HUB_TLS_ACME_EMAIL, decrypted by doco-cd.
     env_file: secret.sops.env
     volumes:
