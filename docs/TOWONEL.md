@@ -236,13 +236,19 @@ Rollback: `git revert` the commit; cloudflared is still running.
 
 ## Phase 4: clean up
 
-18. After a few quiet days: delete `kubernetes/apps/network/cloudflare-tunnel/`
-    and its line in the network kustomization, then delete the tunnel in the
-    Cloudflare dashboard.
-19. `proxyProtocol.optional` on `envoy-external`: with cloudflared gone, only
-    LAN and in-cluster clients still connect without a PROXY header (e.g. the
-    CoreDNS rewrite from `2879d17e`). Keep `optional: true` unless none
-    remain.
+18. Done in the repo: `kubernetes/apps/network/cloudflare-tunnel/` and its
+    line in the network kustomization are gone, so rollback to cloudflared
+    is now a revert of that commit plus the cutover. Delete the tunnel in the
+    Cloudflare dashboard (Zero Trust → Networks → Tunnels) once Flux has
+    pruned the deployment.
+19. `proxyProtocol.optional` on `envoy-external` (decided: keep `true`).
+    With cloudflared gone, two kinds of client still connect without a
+    PROXY header: LAN clients, because UniFi DNS answers `external.*` with
+    the LoadBalancer address, and in-cluster hairpin traffic (the CoreDNS
+    rewrite from `2879d17e`). Making it required would break both. The cost:
+    a client that reaches Envoy directly (LAN or cluster, not the internet)
+    can send its own PROXY header and claim any source address. Acceptable
+    while nothing grants access by client IP.
 20. HTTP/3: Envoy advertises h3, but the edge only forwards TCP 443, so
     browsers try UDP and fall back. Remove `http3: {}` from the
     `envoy-external` policy; `envoy-internal` keeps it (see finding 5).
