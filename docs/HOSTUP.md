@@ -13,15 +13,20 @@ Two in-house webhooks replace it:
 Versions: external-dns webhook v0.3.0, cert-manager webhook v0.2.1 (chart
 `oci://git.josefssonit.se/s0undy/charts/cert-manager-hostup-webhook`).
 
-Status (2026-12-08): Stage 1 in progress.
+Status (2026-12-08): Stage 1 is done, Stage 2 in progress.
 
 ## Decisions
 
 - The domain is registered at Hostup; DNSSEC is not enabled.
 - The Hostup zone starts empty: nothing is imported. external-dns fills in
   its records, hand-made records are recreated by hand.
-- Each tool gets its own Hostup API key (`write:dns`, limited to the zone):
-  the 300 requests per 5 minutes are counted per key.
+- external-dns and cert-manager share one Hostup API key (`write:dns`,
+  limited to the zone). Hostup counts 300 requests per 5 minutes per key,
+  so the external-dns webhook is capped at 250 (`REQUEST_BUDGET`) to leave
+  room for DNS01 challenges.
+- The apex and `www` are proxied Cloudflare records for another VPS. They
+  are not moved: they stop resolving at the nameserver switch until they
+  are set up on the towonel VPS, which is a separate change.
 - Images and the chart come from Forgejo for now; they move to a GitHub
   mirror later. Until then a cluster rebuilt from scratch cannot pull the
   webhooks before Forgejo is up.
@@ -47,9 +52,8 @@ so stages 3 and 4 must finish within its lifetime.
    mail, verification or the apex. external-dns manages `external` (CNAME
    to `hub`), the hostnames of the HTTPRoutes on `envoy-external` and their
    `k8s.*` TXT ownership records.
-2. Create two Hostup API keys, one for external-dns (in
-   `hostup-dns-secret`) and one for cert-manager. Note their expiry: at
-   most one year.
+2. Create the Hostup API key (in `hostup-dns-secret`). Note its expiry:
+   at most one year.
 3. Lower the TTLs of the hand-made records in Cloudflare a day ahead.
 
 ### Stage 1: Deploy the cert-manager webhook
@@ -69,7 +73,8 @@ Check: the HelmRelease is Ready and
 
 1. By hand: create the hand-made records from Stage 0 in Hostup.
 2. In `kubernetes/apps/network/hostup-dns/`: bump the webhook to v0.3.0,
-   drop `--default-targets` and `--force-default-targets`, and add
+   set `REQUEST_BUDGET`, drop `--default-targets` and
+   `--force-default-targets`, and add
    `./hostup-dns/ks.yaml` back to `network/kustomization.yaml`.
    cloudflare-dns keeps running: the two write to different providers.
 
@@ -95,7 +100,8 @@ Rollback: set Cloudflare's nameservers again; its records are unchanged.
 
 1. `sops edit kubernetes/apps/cert-manager/cert-manager/app/secret.sops.yaml`:
    rename the Secret from `cert-manager-secret` to `hostup-api-key` and
-   replace the Cloudflare token with the Hostup key. This also removes the
+   replace the Cloudflare token with the same Hostup key as in
+   `hostup-dns-secret`. This also removes the
    Cloudflare token from the repository.
 2. Replace the `cloudflare` solver of `letsencrypt-production` with:
 
