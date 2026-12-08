@@ -1,0 +1,135 @@
+# Moving DNS from Cloudflare to Hostup
+
+The zone `josefssonit.se` moves from Cloudflare to Hostup DNS. Public
+traffic already goes through towonel (see [TOWONEL.md](TOWONEL.md)), so
+Cloudflare only hosts the zone and solves cert-manager's DNS01 challenges.
+Two in-house webhooks replace it:
+
+- [external-dns-hostup-webhook](https://git.josefssonit.se/s0undy/external-dns-hostup-webhook)
+  as the provider of `hostup-dns`, which replaces `cloudflare-dns`.
+- [cert-manager-hostup-webhook](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook)
+  as the DNS01 solver of `letsencrypt-production`.
+
+Versions: external-dns webhook v0.3.0, cert-manager webhook v0.2.1 (chart
+`oci://git.josefssonit.se/s0undy/charts/cert-manager-hostup-webhook`).
+
+Status (2026-12-08): Stage 1 in progress.
+
+## Decisions
+
+- The domain is registered at Hostup; DNSSEC is not enabled.
+- The Hostup zone starts empty: nothing is imported. external-dns fills in
+  its records, hand-made records are recreated by hand.
+- Each tool gets its own Hostup API key (`write:dns`, limited to the zone):
+  the 300 requests per 5 minutes are counted per key.
+- Images and the chart come from Forgejo for now; they move to a GitHub
+  mirror later. Until then a cluster rebuilt from scratch cannot pull the
+  webhooks before Forgejo is up.
+- The wildcard certificate keeps the `shortlived` profile, and the switch
+  goes straight to Let's Encrypt production, without a staging issuer.
+- cert-manager keeps 1.1.1.1 over DoH as its recursive resolver for the
+  propagation check; that is not tied to where the zone is hosted.
+- Each stage is committed straight to `main`.
+
+## The certificate window
+
+The wildcard `josefssonit-se-production` lives about 6 days. The Cloudflare
+solver stops working once the nameservers move, and the Hostup solver only
+works after that. Stage 3 renews the certificate just before the switch,
+so stages 3 and 4 must finish within its lifetime.
+
+## Stages
+
+### Stage 0: Preparation (by hand)
+
+1. Export the Cloudflare zone. Records external-dns does not manage must be
+   recreated in Hostup by hand: at least `hub` A and AAAA, and anything for
+   mail, verification or the apex. external-dns manages `external` (CNAME
+   to `hub`), the hostnames of the HTTPRoutes on `envoy-external` and their
+   `k8s.*` TXT ownership records.
+2. Create two Hostup API keys, one for external-dns (in
+   `hostup-dns-secret`) and one for cert-manager. Note their expiry: at
+   most one year.
+3. Lower the TTLs of the hand-made records in Cloudflare a day ahead.
+
+### Stage 1: Deploy the cert-manager webhook
+
+- A second OCIRepository and HelmRelease, `cert-manager-hostup-webhook`, in
+  `kubernetes/apps/cert-manager/cert-manager/app/`. It `dependsOn` the
+  `cert-manager` HelmRelease because its chart creates cert-manager Issuers
+  and Certificates for its own TLS, and is health-checked by the
+  `cert-manager` Kustomization.
+- `letsencrypt-production` stays on the Cloudflare solver. The webhook
+  reads its API key only when solving, so the Secret comes in Stage 4.
+
+Check: the HelmRelease is Ready and
+`kubectl get apiservice | rg acme.josefssonit.eu` shows it Available.
+
+### Stage 2: Fill the Hostup zone
+
+1. By hand: create the hand-made records from Stage 0 in Hostup.
+2. In `kubernetes/apps/network/hostup-dns/`: bump the webhook to v0.3.0,
+   drop `--default-targets` and `--force-default-targets`, and add
+   `./hostup-dns/ks.yaml` back to `network/kustomization.yaml`.
+   cloudflare-dns keeps running: the two write to different providers.
+
+Check: `dig @primary.ns.hostup.se <name>` answers like Cloudflare for every
+record, the hostup-dns logs are clean and the `zone_records` metric is well
+under 200.
+
+Rollback: remove `hostup-dns` from the kustomization again.
+
+### Stage 3: Switch the nameservers (by hand)
+
+1. Renew the wildcard while Cloudflare still answers:
+   `cmctl renew -n network josefssonit-se-production`.
+2. In Hostup, set the domain's nameservers to `primary.ns.hostup.se` and
+   `secondary.ns.hostup.se`.
+
+Check: `dig +trace NS josefssonit.se` shows Hostup from the `.se` servers;
+wait out the old NS TTL; public names still work through towonel.
+
+Rollback: set Cloudflare's nameservers again; its records are unchanged.
+
+### Stage 4: Switch cert-manager to Hostup
+
+1. `sops edit kubernetes/apps/cert-manager/cert-manager/app/secret.sops.yaml`:
+   rename the Secret from `cert-manager-secret` to `hostup-api-key` and
+   replace the Cloudflare token with the Hostup key. This also removes the
+   Cloudflare token from the repository.
+2. Replace the `cloudflare` solver of `letsencrypt-production` with:
+
+   ```yaml
+   webhook:
+     groupName: acme.josefssonit.eu
+     solverName: hostup
+     config:
+       apiKeySecretRef:
+         name: hostup-api-key
+         key: api-key
+   ```
+
+3. After Flux applies it, renew the wildcard again and watch
+   `kubectl get challenges -A`.
+
+Check: the certificate is Ready with a new `notAfter`.
+
+### Stage 5: Remove cloudflare-dns
+
+- Delete `kubernetes/apps/network/cloudflare-dns/` and its entry in
+  `network/kustomization.yaml`.
+- Rename the `cloudflare-dns` release in
+  `bootstrap/helmfile.d/00-crds.yaml` to `hostup-dns`.
+
+Check: `flux get ks -A` and `flux get hr -A` are all Ready.
+
+### Stage 6: Documentation and cleanup
+
+- Replace the Cloudflare references in `README.md`, `AGENTS.md`,
+  `docs/BOOTSTRAP.md` (the Cloudflare section becomes the Hostup API keys,
+  plus the Forgejo bootstrap gap) and `docs/TOWONEL.md`, and the stale
+  comments in `forgejo/app/helmrelease.yaml` and
+  `coredns/app/configmap.yaml`.
+- Replace this plan with an operations doc.
+- By hand: revoke the Cloudflare API token and, a few days later, delete
+  the Cloudflare zone.

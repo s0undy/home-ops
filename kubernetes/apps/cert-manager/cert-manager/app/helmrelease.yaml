@@ -18,3 +18,19 @@ spec:
       enabled: true
       servicemonitor:
         enabled: true
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cert-manager-hostup-webhook
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: cert-manager-hostup-webhook
+  # The chart creates cert-manager Issuers and Certificates for its own TLS
+  dependsOn:
+    - name: cert-manager
+  interval: 1h
+  values:
+    image:
+      tag: v0.2.1@sha256:a67869be1ad16a1bc24049535423abae18d9f442e7a56aabcf91f464eeaf0e7a

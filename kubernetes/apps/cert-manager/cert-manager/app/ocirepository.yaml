@@ -11,3 +11,16 @@ spec:
   ref:
     tag: v1.21.3
   url: oci://quay.io/jetstack/charts/cert-manager
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: cert-manager-hostup-webhook
+spec:
+  interval: 15m
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+  ref:
+    tag: 0.2.1
+  url: oci://git.josefssonit.se/s0undy/charts/cert-manager-hostup-webhook
