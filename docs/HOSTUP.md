@@ -13,7 +13,7 @@ Two in-house webhooks replace it:
 Versions: external-dns webhook v0.3.0, cert-manager webhook v0.2.1 (chart
 `oci://git.josefssonit.se/s0undy/charts/cert-manager-hostup-webhook`).
 
-## Status (2026-12-09, 20:50 UTC)
+## Status (2026-12-09, 21:00 UTC)
 
 | Stage | State |
 | --- | --- |
@@ -21,17 +21,14 @@ Versions: external-dns webhook v0.3.0, cert-manager webhook v0.2.1 (chart
 | 1. cert-manager webhook | Done (`5fe3abd8`) |
 | 2. Fill the Hostup zone | Done (`3383f40b`): 11 CNAMEs and their TXT records |
 | 3. Switch the nameservers | Done; caches have expired |
-| 4. cert-manager to Hostup | Committed; renewal still to be verified |
-| 5. Remove cloudflare-dns | Not started |
+| 4. cert-manager to Hostup | Done (`65f800bd`) |
+| 5. Remove cloudflare-dns | Committed; removal still to be verified |
 | 6. Documentation and cleanup | Not started |
 
-- The wildcard was renewed through Cloudflare at 19:07 UTC, before the
-  switch: valid until **2026-12-15 11:07 UTC**, cert-manager renews it
-  by itself at 2026-12-13 05:47 UTC.
-- The `.se` servers delegate to Hostup since 2026-12-08 20:40 UTC. The old
-  24-hour NS TTL has passed, and 1.1.1.1 returns Hostup's nameservers, so
-  Stage 4 (the ClusterIssuer and the renamed `hostup-api-key` Secret) can
-  be committed.
+- The wildcard was renewed through Hostup at 20:52 UTC: valid until
+  **2026-12-16 11:54 UTC**. cert-manager no longer uses Cloudflare.
+- The `.se` servers delegate to Hostup since 2026-12-08 20:40 UTC, and the
+  old 24-hour NS TTL has passed.
 
 ## Decisions
 
