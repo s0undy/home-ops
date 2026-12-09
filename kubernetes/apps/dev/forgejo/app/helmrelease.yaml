@@ -74,7 +74,7 @@ spec:
     extraInitVolumeMounts: *signingMount
     service:
       ssh:
-        # LAN only: cloudflare-dns does not watch Services, unifi-dns does
+        # LAN only: hostup-dns does not watch Services, unifi-dns does
         type: LoadBalancer
         port: 22
         annotations:

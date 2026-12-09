@@ -40,7 +40,7 @@ them; move the node image and the agent chart together.
 | `kubernetes/apps/network/towonel-agent/` | agent chart (2 replicas) and the `external` DNSEndpoint |
 | `…/towonel-agent/app/secret.sops.yaml` | invite token (`TOWONEL_INVITE_TOKEN`) |
 | `kubernetes/apps/network/envoy-gateway/app/envoy.yaml` | `envoy-external` policy: optional PROXY v2, no HTTP/3 |
-| `kubernetes/apps/network/cloudflare-dns/` | external-dns, DNS-only records |
+| `kubernetes/apps/network/hostup-dns/` | external-dns, DNS-only records (see [HOSTUP.md](HOSTUP.md)) |
 
 ## How it runs
 
@@ -93,12 +93,12 @@ until the agents reconnect.
 ### DNS
 
 - `hub.josefssonit.se`: A `64.112.124.252` and AAAA `2a13:7c82:110:22::`,
-  created by hand in Cloudflare, **DNS only**.
+  created by hand in Hostup, **DNS only**.
 - `external.${SECRET_DOMAIN}`: CNAME to `hub`, from the DNSEndpoint in
   `towonel-agent/app/dnsendpoint.yaml`.
 - Every HTTPRoute on `envoy-external` gets a CNAME to `external`. All
-  records are DNS only: a proxied record would make Cloudflare terminate
-  TLS and the PROXY header would carry Cloudflare's IP.
+  records are DNS only: a proxied record would make Hostup's CDN terminate
+  TLS and the PROXY header would carry the CDN's IP.
 
 On the LAN, UniFi DNS answers `external.*` with the `envoy-external`
 LoadBalancer address, so LAN clients bypass the VPS.
@@ -122,7 +122,7 @@ From an empty VPS to a running hub:
    addresses must sit on an interface (`ip addr`).
 2. Set up ufw as listed above. Leave Docker's `ip6tables` setting at its
    default (on); step 6 checks it.
-3. Create the hub's A and AAAA records in Cloudflare (DNS only).
+3. Create the hub's A and AAAA records in Hostup (DNS only).
 4. Copy the VPS age key:
 
    ```sh
@@ -351,7 +351,7 @@ worth it:
 
 ### HTTP on :80
 
-Caddy redirects every name to HTTPS, as Cloudflare did. The edge's
+Caddy redirects every name to HTTPS. The edge's
 `TOWONEL_EDGE_HTTP_LISTEN_ADDR` could instead route :80 by Host header to
 Envoy's :80, with nothing gained over a redirect.
 

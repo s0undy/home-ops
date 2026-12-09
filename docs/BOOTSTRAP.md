@@ -5,7 +5,7 @@ A runbook for bringing this cluster up from scratch and keeping it maintained. A
 ## 📋 Table of Contents
 
 - [Prerequisites](#-prerequisites)
-- [Cloudflare configuration](#-cloudflare-configuration)
+- [Hostup DNS](#-hostup-dns)
 - [VPS (towonel)](#-vps-towonel)
 - [Bootstrap the cluster](#-bootstrap-the-cluster)
 - [GitHub webhook](#-github-webhook)
@@ -34,17 +34,21 @@ A runbook for bringing this cluster up from scratch and keeping it maintained. A
     brew install --cask home-operations/tap/flate home-operations/tap/yayamlls
     ```
 
-## ☁️ Cloudflare configuration
+## 🌐 Hostup DNS
 
 > [!WARNING]
 > If any of the commands fail with `command not found` or `unknown command` it means `mise` is either not installed, activated, or configured incorrectly.
 
-1. Create a Cloudflare API token for use with external-dns and cert-manager by reviewing the official [documentation](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/) and following the instructions below.
+The public zone is hosted by [Hostup](https://hostup.se). external-dns and cert-manager share one API key.
 
-   - Click the blue `Use template` button for the `Edit zone DNS` template.
-   - Name your token `kubernetes`.
-   - Limit the permissions to a specific zone resource, then click `Continue to Summary` and `Create Token`.
-   - **Save this token somewhere safe**, you will need it later on.
+1. In Hostup's [API Management](https://cloud.hostup.se/api-management), create a key with the `write:dns` scope, limited to the zone.
+
+2. Store it under `api-key` in both Secrets:
+
+    ```sh
+    sops edit kubernetes/apps/network/hostup-dns/app/secret.sops.yaml
+    sops edit kubernetes/apps/cert-manager/cert-manager/app/secret.sops.yaml
+    ```
 
 ## 🌍 VPS (towonel)
 
@@ -88,7 +92,7 @@ By default Flux will periodically check the git repository for changes. To have 
 2. Piece together the full URL with the webhook path appended:
 
     ```text
-    https://flux-webhook.${cloudflare_domain}/hook/12ebd1e363c641dc3c2e430ecf3cee2b3c7a5ac9e1234506f6f5f3ce1230e123
+    https://flux-webhook.${SECRET_DOMAIN}/hook/12ebd1e363c641dc3c2e430ecf3cee2b3c7a5ac9e1234506f6f5f3ce1230e123
     ```
 
 3. Navigate to the repository settings on GitHub. Under **Settings → Webhooks** press **Add webhook**. Fill in the webhook URL and the token from `github-push-token.txt`, set Content type to `application/json`, choose **Just the push event**, and save.

@@ -4,8 +4,8 @@ kind: ConfigMap
 metadata:
   name: coredns-custom
 data:
-  # Pods reach Forgejo and git-pages through the in-cluster Envoy instead of
-  # Cloudflare, whose 100 MB request cap breaks registry pushes from CI jobs.
+  # Pods reach Forgejo and git-pages through the in-cluster Envoy, so that
+  # registry pushes from CI jobs never take the detour through the VPS.
   # git-pages also calls the Forgejo API this way. Regex, not exact: pod
   # lookups arrive search-expanded (git.<domain>.<ns>.svc...) and autopath
   # resolves the remaining candidates past this plugin.

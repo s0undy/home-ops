@@ -56,7 +56,7 @@ kubernetes/apps/<namespace>/            # one directory per namespace
 - Every HelmRelease uses `chartRef` to an `OCIRepository` (there are no `HelmRepository` sources). Apps without an upstream chart use the bjw-s `app-template` chart; `kubernetes/apps/media/radarr` is the reference example.
 - Other reusable components live in `kubernetes/components/`: `kopiur/secret` (namespace-level, Kopiur repository credentials), `kopiur/backup` (app-level in `ks.yaml`: PVC, snapshot policy/schedule and restore, parameterised by `${APP}`) and `dragonfly` (a per-app Dragonfly cluster).
 - `wait`/`healthChecks` rule for `ks.yaml`: a Kustomization that anything `dependsOn` gets `wait: true` and no `healthChecks` (Flux ignores them when `wait` is set); every other Kustomization gets `wait: false` plus a `healthChecks` entry per HelmRelease in its path. `rook-ceph-cluster` is the documented exception.
-- HTTPRoutes attach to the Envoy Gateway parentRefs `envoy-external` or `envoy-internal` in the `network` namespace; external-dns creates DNS records accordingly (Cloudflare for external, UniFi/UDM Pro for internal).
+- HTTPRoutes attach to the Envoy Gateway parentRefs `envoy-external` or `envoy-internal` in the `network` namespace; external-dns creates DNS records accordingly (Hostup for external, see `docs/HOSTUP.md`; UniFi/UDM Pro for internal).
 
 ### Secrets
 
