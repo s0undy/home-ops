@@ -13,11 +13,31 @@ Two in-house webhooks replace it:
 Versions: external-dns webhook v0.3.0, cert-manager webhook v0.2.1 (chart
 `oci://git.josefssonit.se/s0undy/charts/cert-manager-hostup-webhook`).
 
-Status (2026-12-08): Stage 1 is done, Stage 2 in progress.
+## Status (2026-12-09, 20:50 UTC)
+
+| Stage | State |
+| --- | --- |
+| 0. Preparation | Done. Only `hub` A and AAAA were hand-made; one API key |
+| 1. cert-manager webhook | Done (`5fe3abd8`) |
+| 2. Fill the Hostup zone | Done (`3383f40b`): 11 CNAMEs and their TXT records |
+| 3. Switch the nameservers | Done; caches have expired |
+| 4. cert-manager to Hostup | Committed; renewal still to be verified |
+| 5. Remove cloudflare-dns | Not started |
+| 6. Documentation and cleanup | Not started |
+
+- The wildcard was renewed through Cloudflare at 19:07 UTC, before the
+  switch: valid until **2026-12-15 11:07 UTC**, cert-manager renews it
+  by itself at 2026-12-13 05:47 UTC.
+- The `.se` servers delegate to Hostup since 2026-12-08 20:40 UTC. The old
+  24-hour NS TTL has passed, and 1.1.1.1 returns Hostup's nameservers, so
+  Stage 4 (the ClusterIssuer and the renamed `hostup-api-key` Secret) can
+  be committed.
 
 ## Decisions
 
-- The domain is registered at Hostup; DNSSEC is not enabled.
+- The domain is registered at Hostup. Hostup signs the zone (it runs on
+  Cloudflare's DNS) and `.se` publishes the matching DS record, so DNSSEC
+  is active: remove the DS before moving the zone anywhere unsigned.
 - The Hostup zone starts empty: nothing is imported. external-dns fills in
   its records, hand-made records are recreated by hand.
 - external-dns and cert-manager share one Hostup API key (`write:dns`,
@@ -87,21 +107,23 @@ Rollback: remove `hostup-dns` from the kustomization again.
 ### Stage 3: Switch the nameservers (by hand)
 
 1. Renew the wildcard while Cloudflare still answers:
-   `cmctl renew -n network josefssonit-se-production`.
+   `mise exec aqua:cert-manager/cmctl -- cmctl renew -n network
+   josefssonit-se-production`.
 2. In Hostup, set the domain's nameservers to `primary.ns.hostup.se` and
    `secondary.ns.hostup.se`.
 
 Check: `dig +trace NS josefssonit.se` shows Hostup from the `.se` servers;
 wait out the old NS TTL; public names still work through towonel.
 
-Rollback: set Cloudflare's nameservers again; its records are unchanged.
+Rollback: turn off DNSSEC in Hostup and wait until the DS is gone from
+`.se`, then set Cloudflare's nameservers again; its records are unchanged.
 
 ### Stage 4: Switch cert-manager to Hostup
 
 1. `sops edit kubernetes/apps/cert-manager/cert-manager/app/secret.sops.yaml`:
    rename the Secret from `cert-manager-secret` to `hostup-api-key` and
    replace the Cloudflare token with the same Hostup key as in
-   `hostup-dns-secret`. This also removes the
+   `hostup-dns-secret`, under the key `api-key`. This also removes the
    Cloudflare token from the repository.
 2. Replace the `cloudflare` solver of `letsencrypt-production` with:
 
@@ -115,7 +137,8 @@ Rollback: set Cloudflare's nameservers again; its records are unchanged.
          key: api-key
    ```
 
-3. After Flux applies it, renew the wildcard again and watch
+3. Commit only once public resolvers (1.1.1.1) return Hostup's
+   nameservers. After Flux applies it, renew the wildcard again and watch
    `kubectl get challenges -A`.
 
 Check: the certificate is Ready with a new `notAfter`.

@@ -11,9 +11,12 @@ spec:
     server: https://acme-v02.api.letsencrypt.org/directory
     solvers:
       - dns01:
-          cloudflare:
-            apiTokenSecretRef:
-              name: cert-manager-secret
-              key: api-token
+          webhook:
+            groupName: acme.josefssonit.eu
+            solverName: hostup
+            config:
+              apiKeySecretRef:
+                name: hostup-api-key
+                key: api-key
         selector:
           dnsZones: ["${SECRET_DOMAIN}"]
