@@ -15,8 +15,8 @@ spec:
       name: webhook
       webhook:
         image:
-          repository: git.josefssonit.se/s0undy/external-dns-hostup-webhook
-          tag: v0.3.0@sha256:742edc41abb55f6998e2a1ca95a7777ecd9d56c8ba8a19eac12398b51e4c0b5d
+          repository: ghcr.io/s0undy/external-dns-hostup-webhook
+          tag: v0.3.1@sha256:e4ab3ebc239427be23dc1cc315f1ab2cd3e4810bd46eaaa8f2d73a5cab9ebcea
         env:
           - name: HOSTUP_API_KEY
             valueFrom:

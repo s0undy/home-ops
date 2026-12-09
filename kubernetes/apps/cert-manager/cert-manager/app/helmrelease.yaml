@@ -33,4 +33,7 @@ spec:
   interval: 1h
   values:
     image:
-      tag: v0.2.1@sha256:a67869be1ad16a1bc24049535423abae18d9f442e7a56aabcf91f464eeaf0e7a
+      # The chart defaults to Forgejo, which needs the certificate this
+      # webhook obtains.
+      repository: ghcr.io/s0undy/cert-manager-hostup-webhook
+      tag: v0.2.2@sha256:4254734021a0b693e616b0759a0783e3303bb30d4b33a73fa22798de4ad89dcd
