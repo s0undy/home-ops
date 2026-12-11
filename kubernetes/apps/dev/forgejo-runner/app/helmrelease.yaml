@@ -114,7 +114,7 @@ spec:
               failureThreshold: 30
         containers:
           - name: main
-            image: docker.gitea.com/runner-images:ubuntu-24.04@sha256:358686a98e30eea3c37ff6485815fbc33922c30cbc9a517748282a75754038d9
+            image: docker.gitea.com/runner-images:ubuntu-24.04@sha256:952327990c9d5bcae2e16886d85cf54d9e59f4ef9e943908da8d8a79b76c0e80
             imagePullPolicy: IfNotPresent
             env:
               - name: DOCKER_HOST
