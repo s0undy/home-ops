@@ -33,7 +33,7 @@ spec:
           app:
             image:
               repository: ghcr.io/nextcloud-releases/office-documentserver
-              tag: v9.3.8@sha256:27d5aa94509856bdc2b622b50bbbc9f56264f471b7ac9a828293387698a4258d
+              tag: v9.3.9@sha256:52381ad3610e850b13f90b1d0aa75a7ed68d5bd9462961cb514f3461ba8ecb80
             env:
               TZ: "${TZ}"
               # The entrypoint defaults this to the euro-office path, so its
