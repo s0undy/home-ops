@@ -33,7 +33,7 @@ spec:
           02-init-eneo:
             image: &backendImage
               repository: ghcr.io/eneo-ai/eneo-backend
-              tag: 2.3.3@sha256:f75a365c93d7a11fc647b9280c33f84e9edab41cc2352533473ab454763e9dca
+              tag: 2.3.4@sha256:4063dfd28df6aeb21380c80343713b9052159cef443dd581765e45aa1dcadd8e
             command: ["python", "init_db.py"]
             env: &backendEnv
               TZ: "${TZ}"
@@ -189,7 +189,7 @@ spec:
           app:
             image:
               repository: ghcr.io/eneo-ai/eneo-frontend
-              tag: 2.3.3@sha256:39a41d2464412013a9500b870afbcd616b7ecf33335dee6cde251117ebd1e7a2
+              tag: 2.3.4@sha256:66b10e717d60733c2bd2781b424f97b7774fe9d0770efc88fe0600d293f02ea2
             env:
               TZ: "${TZ}"
               NODE_ENV: production
@@ -231,7 +231,7 @@ spec:
           app:
             image:
               repository: ghcr.io/eneo-ai/eneo-tool-runtime
-              tag: 2.3.3@sha256:b7e5b294742435b336e3cde80363a9d96ceff8b5e3c5d4174c1f8faf80002fc3
+              tag: 2.3.4@sha256:81bfe80c1ea409731691e32bebf2135d56ac38ac12038963aecb1125c3215719
             env:
               TZ: "${TZ}"
               TOOL_RUNTIME_FILE_ORIGINS: *backendInternalUrl
