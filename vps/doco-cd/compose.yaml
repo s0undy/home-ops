@@ -2,7 +2,7 @@
 services:
   doco-cd:
     # No container_name or host ports, so self-update can scale out.
-    image: ghcr.io/kimdre/doco-cd:0.140.0@sha256:4c58275c9d9e6f4afd76e7613751eff40698c9dd180fbfb1353f000b074254ce
+    image: ghcr.io/kimdre/doco-cd:0.142.0@sha256:ac8bcb185d163290f3f53d6819e0f5393b93a1b3fe269dca1f30e881d4567ba9
     restart: unless-stopped
     environment:
       TZ: Europe/Stockholm
