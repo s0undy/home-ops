@@ -29,12 +29,13 @@ them; move the node image and the agent chart together.
 | Path | Purpose |
 | --- | --- |
 | `vps/.doco-cd.yml` | doco-cd deploy config: every directory under `vps/` is a stack |
-| `vps/*/.doco-cd.yml` | per-stack overrides: doco-cd's timeout, towonel's `depends_on` |
+| `vps/*/.doco-cd.yml` | per-stack overrides: doco-cd's timeout, `depends_on`, the blog's `force_image_pull` |
 | `vps/doco-cd/compose.yaml` | self-updating doco-cd, polls `main` every 5 min |
 | `vps/caddy/compose.yaml` | Caddy on :80, :443 and :8443; creates the `edge` network |
-| `vps/caddy/Caddyfile` | routing on :443, the hub site and the :80 redirect |
+| `vps/caddy/Caddyfile` | routing on :443, the hub and blog sites and the :80 redirect |
 | `vps/caddy/secret.sops.env` | `ACME_EMAIL` |
 | `vps/towonel/compose.yaml` | hub + edge on the `edge` network, `data` volume |
+| `vps/blog/compose.yaml` | the blog on the `edge` network, see [Blog](#blog) |
 | `vps/age.key` | VPS age key, **gitignored**; also in the password manager |
 | `.sops.yaml` | `vps/*.sops.env` is encrypted to the cluster key and the VPS key |
 | `kubernetes/apps/network/towonel-agent/` | agent chart (2 replicas) and the `external` DNSEndpoint |
@@ -46,16 +47,18 @@ them; move the node image and the agent chart together.
 
 ### VPS
 
-Two stacks share the `edge` bridge network (`10.250.0.0/24` and
+Three stacks share the `edge` bridge network (`10.250.0.0/24` and
 `fd00:ed9e::/64`), which the caddy stack creates. Only Caddy publishes TCP
 ports (80, 443, 8443); towonel publishes only 51820/udp for iroh. Caddy
 routes:
 
 | Listener | Match | Destination |
 | --- | --- | --- |
-| :443 | SNI `hub.josefssonit.se` | Caddy's own :8443 with PROXY v2 |
+| :443 | SNI `hub.josefssonit.se`, `josefssonit.se` or `www.josefssonit.se` | Caddy's own :8443 with PROXY v2 |
 | :443 | any other TLS | edge `towonel:4443` with PROXY v2 |
 | :8443 | `hub.josefssonit.se` | TLS terminated, then hub `towonel:8443` over HTTP |
+| :8443 | `josefssonit.se` | TLS terminated, then `blog:8080` over HTTP |
+| :8443 | `www.josefssonit.se` | `301` to `https://josefssonit.se{uri}` |
 | :80 | any host | `301` to `https://{host}{uri}`; ACME HTTP-01 first |
 
 Agents use `https://hub.josefssonit.se:8443`: the URL is baked into the
@@ -94,6 +97,8 @@ until the agents reconnect.
 
 - `hub.josefssonit.se`: A `64.112.124.252` and AAAA `2a13:7c82:110:22::`,
   created by hand in Hostup, **DNS only**.
+- `josefssonit.se` and `www.josefssonit.se`: A and AAAA to the same
+  addresses, also by hand and DNS only.
 - `external.${SECRET_DOMAIN}`: CNAME to `hub`, from the DNSEndpoint in
   `towonel-agent/app/dnsendpoint.yaml`.
 - Every HTTPRoute on `envoy-external` gets a CNAME to `external`. All
@@ -133,7 +138,7 @@ From an empty VPS to a running hub:
    If doco-cd logs a permission error reading `/run/secrets/sops_age_key`,
    loosen the file's mode (`chmod 644`).
 5. Bootstrap doco-cd once. It deploys every stack under `vps/` (`caddy`,
-   then `towonel`) and the `doco-cd` stack that keeps itself up to date from
+   then `blog` and `towonel`) and the `doco-cd` stack that keeps itself up to date from
    then on; never run it again on the same host:
 
    ```sh
@@ -151,7 +156,7 @@ From an empty VPS to a running hub:
    ```
 
 6. Check:
-   - `docker compose ls` lists `caddy`, `doco-cd` and `towonel`, and
+   - `docker compose ls` lists `blog`, `caddy`, `doco-cd` and `towonel`, and
      `docker ps` shows `towonel` as healthy.
    - `docker logs caddy` shows `certificate obtained successfully` for
      `hub.josefssonit.se`.
@@ -253,7 +258,7 @@ with Caddy's hub port, so remap it).
 ## Other sites on the VPS
 
 Caddy owns :443. Every TLS connection goes to the edge unless its SNI
-matches a name in `@hub` (or another route placed before `@tls`); those
+matches a name in `@local` (or another route placed before `@tls`); those
 Caddy serves itself. A site listed there wins over the agent's
 `*.josefssonit.se` claim.
 
@@ -263,8 +268,8 @@ To add a site:
    network like towonel does (`name: edge`, `external: true`), and a
    `vps/<site>/.doco-cd.yml` with `depends_on: [caddy]`. Auto-discovery
    picks it up.
-2. Extend `vps/caddy/Caddyfile`: add the name to `@hub` (rename the matcher
-   to suit) and a site block:
+2. Extend `vps/caddy/Caddyfile`: add the name to `@local` and a site
+   block:
 
    ```caddyfile
    blog.example.se {
@@ -280,6 +285,21 @@ To add a site:
    mounted), the site serves a Let's Encrypt certificate, and a cluster
    hostname still reaches Envoy.
 
+### Blog
+
+`josefssonit.se` is a static Hugo site. Its repo, `s0undy/josefssonit.se`,
+builds the site and pushes it as a public image to `ghcr.io`, tagged `main`
+and `sha-<commit>`. No credentials are involved on the VPS, and nothing
+needs a commit here.
+
+- **Deploy:** `force_image_pull` makes doco-cd compare the digest of `main`
+  with the registry on every poll, so a push is live about 5 minutes after
+  its workflow finishes. Do not pin a digest: it would stop the updates.
+- **Roll back:** set the tag in `vps/blog/compose.yaml` to a `sha-<commit>`
+  one; set it back to `main` to follow the blog again.
+
+### Mail
+
 Mail does not need :443: the mail stack publishes SMTP (25/465/587) and
 IMAP (993) itself, which opens them regardless of ufw (add the ufw rules
 anyway, to keep the list above true). Only webmail, admin UI, autoconfig
@@ -294,7 +314,7 @@ Caddy, not the hub, obtains the certificate: with the hub's own ACME
 (TLS-ALPN-01) the challenge is answered only on the hub's listener, so
 Caddy had to pass hub traffic through raw and the image's healthcheck could
 never pass. Caddy can answer HTTP-01 on :80 and TLS-ALPN-01 on :443 (the
-`@hub` route, which must stay before `@tls`).
+`@local` route, which must stay before `@tls`).
 
 ### Hub on :8443
 

@@ -2,12 +2,15 @@
 	admin off
 	email {$ACME_EMAIL}
 
-	# The hub's HTTPS server. Agents reach it on :8443 directly (the URL is
-	# baked into the invite token); :443 hands it over below.
+	# The HTTPS server for the sites at the bottom. Agents reach the hub on
+	# :8443 directly (the URL is baked into the invite token); :443 hands
+	# all of them over below.
 	https_port 8443
 	# The catch-all at the bottom redirects; Caddy's own would point at :8443.
 	auto_https disable_redirects
 	servers :8443 {
+		# No h3: UDP 8443 is not published.
+		protocols h1 h2
 		listener_wrappers {
 			proxy_protocol {
 				allow 127.0.0.1/32
@@ -21,8 +24,8 @@
 	layer4 {
 		:443 {
 			# Must stay first: Let's Encrypt validates TLS-ALPN-01 on :443.
-			@hub tls sni hub.josefssonit.se
-			route @hub {
+			@local tls sni hub.josefssonit.se josefssonit.se www.josefssonit.se
+			route @local {
 				proxy {
 					upstream 127.0.0.1:8443
 					proxy_protocol v2
@@ -44,6 +47,14 @@
 # from X-Forwarded-For (TOWONEL_HUB_TRUSTED_PROXIES).
 hub.josefssonit.se {
 	reverse_proxy towonel:8443
+}
+
+josefssonit.se {
+	reverse_proxy blog:8080
+}
+
+www.josefssonit.se {
+	redir https://josefssonit.se{uri} permanent
 }
 
 # Nothing serves plain HTTP; send every name to HTTPS. ACME HTTP-01 is

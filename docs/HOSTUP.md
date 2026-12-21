@@ -30,7 +30,7 @@ must keep setting `image.repository`.
 
 | Record | Managed by |
 | --- | --- |
-| `hub` A and AAAA | hand, in Hostup |
+| `hub`, apex and `www` A and AAAA | hand, in Hostup |
 | `external` CNAME to `hub` | external-dns, from towonel-agent's DNSEndpoint |
 | a CNAME to `external` per HTTPRoute on `envoy-external` | external-dns |
 | `reg-cname.*` TXT | external-dns, its ownership records |
@@ -40,9 +40,8 @@ must keep setting `image.repository`.
   record. It leaves records without its ownership TXT alone.
 - Keep every record DNS only, never proxied; see
   [TOWONEL.md](TOWONEL.md#dns).
-- The apex and `www` have no address records. They pointed at another VPS
-  through Cloudflare and were not moved; setting them up on the towonel VPS
-  is a separate change.
+- The apex and `www` point at the towonel VPS, which serves the blog; see
+  [TOWONEL.md](TOWONEL.md#blog).
 - Hostup publishes at most 200 records per zone. The webhook exports
   `zone_records` (24 on 2026-12-09).
 
