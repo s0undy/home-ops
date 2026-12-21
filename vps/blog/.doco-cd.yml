@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=https://doco.cd/latest/schemas/deploy.schema.json
+# The caddy stack creates the edge network this stack joins.
+depends_on: [caddy]
+# Compares the tag's digest with the registry on every poll, so a new blog
+# image deploys without a commit here.
+force_image_pull: true
