@@ -13,4 +13,5 @@ resources:
   - ./kube-prometheus-stack/ks.yaml
   - ./pve-exporter/ks.yaml
   - ./snmp-exporter/ks.yaml
+  - ./umami/ks.yaml
   - ./victoria-logs/ks.yaml
