@@ -35,7 +35,8 @@ them; move the node image and the agent chart together.
 | `vps/caddy/Caddyfile` | routing on :443, the hub and blog sites and the :80 redirect |
 | `vps/caddy/secret.sops.env` | `ACME_EMAIL` |
 | `vps/towonel/compose.yaml` | hub + edge on the `edge` network, `data` volume |
-| `vps/blog/compose.yaml` | the blog on the `edge` network, see [Blog](#blog) |
+| `vps/blog/compose.yaml` | the blog and Anubis on the `edge` network, see [Blog](#blog) |
+| `vps/blog/policy.yaml` | Anubis bot policy |
 | `vps/age.key` | VPS age key, **gitignored**; also in the password manager |
 | `.sops.yaml` | `vps/*.sops.env` is encrypted to the cluster key and the VPS key |
 | `kubernetes/apps/network/towonel-agent/` | agent chart (2 replicas) and the `external` DNSEndpoint |
@@ -57,7 +58,7 @@ routes:
 | :443 | SNI `hub.josefssonit.se`, `josefssonit.se` or `www.josefssonit.se` | Caddy's own :8443 with PROXY v2 |
 | :443 | any other TLS | edge `towonel:4443` with PROXY v2 |
 | :8443 | `hub.josefssonit.se` | TLS terminated, then hub `towonel:8443` over HTTP |
-| :8443 | `josefssonit.se` | TLS terminated, then `blog:8080` over HTTP |
+| :8443 | `josefssonit.se` | TLS terminated, then `anubis:8080` over HTTP, which proxies to `blog:8080` |
 | :8443 | `www.josefssonit.se` | `301` to `https://josefssonit.se{uri}` |
 | :80 | any host | `301` to `https://{host}{uri}`; ACME HTTP-01 first |
 
@@ -297,6 +298,18 @@ needs a commit here.
   its workflow finishes. Do not pin a digest: it would stop the updates.
 - **Roll back:** set the tag in `vps/blog/compose.yaml` to a `sha-<commit>`
   one; set it back to `main` to follow the blog again.
+
+[Anubis](https://anubis.techaro.lol/) sits between Caddy and the blog and
+makes browsers solve a small challenge before the first page. It also denies
+known AI crawlers.
+
+- **Policy:** `vps/blog/policy.yaml` adds to Anubis's default one. Feeds,
+  `robots.txt` and the sitemap are never challenged. Clients that do not look
+  like a browser, such as `curl`, pass unless a rule denies them.
+- **Restarts:** Anubis creates a new signing key on every start, so visitors
+  solve the challenge again.
+- **Bypass:** if Anubis misbehaves, point `josefssonit.se` in
+  `vps/caddy/Caddyfile` back at `blog:8080`.
 
 ### Mail
 

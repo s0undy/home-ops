@@ -27,6 +27,36 @@ services:
         max-size: 10m
         max-file: "3"
 
+  # Caddy proxies the site here; Anubis passes good requests to the blog.
+  anubis:
+    image: ghcr.io/techarohq/anubis:v1.29.1@sha256:077444e53e9b6b92ed8c6a71074b5327911109a6a8e1c87b57aa8ef03919f76d
+    container_name: anubis
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      BIND: ":8080"
+      TARGET: http://blog:8080
+      POLICY_FNAME: /etc/anubis/policy.yaml
+      REDIRECT_DOMAINS: josefssonit.se
+    volumes:
+      - ./policy.yaml:/etc/anubis/policy.yaml:ro
+    healthcheck:
+      test: [CMD, anubis, --healthcheck]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
 # Created by the caddy stack (see .doco-cd.yml here).
 networks:
   default:

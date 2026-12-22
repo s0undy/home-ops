@@ -49,8 +49,13 @@ hub.josefssonit.se {
 	reverse_proxy towonel:8443
 }
 
+# Anubis sits in front of the blog (blog/compose.yaml) and needs these headers.
 josefssonit.se {
-	reverse_proxy blog:8080
+	reverse_proxy anubis:8080 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Http-Version {http.request.proto}
+		header_up X-Tls-Sni-Name {http.request.tls.server_name}
+	}
 }
 
 www.josefssonit.se {
