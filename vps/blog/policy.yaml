@@ -1,0 +1,18 @@
+---
+# https://anubis.techaro.lol/docs/admin/policies. First match wins.
+bots:
+  - name: feeds
+    path_regex: ^/(sv|en)/(.+/)?index\.(xml|json)$
+    action: ALLOW
+  # Anubis answers challenges with 200; the blog's own 404 keeps scanners
+  # recognisable in Caddy's logs.
+  - name: scanner-paths
+    path_regex: (?i)(\.php|/\.env|/\.git/|^/wp-)
+    action: ALLOW
+  - import: (data)/meta/default-config.yaml
+
+# Keeps link previews working on the challenge page.
+openGraph:
+  enabled: true
+  considerHost: false
+  ttl: 24h
