@@ -31,6 +31,15 @@
 					proxy_protocol v2
 				}
 			}
+			# Stalwart terminates TLS itself and answers TLS-ALPN-01 for these
+			# names, so they pass through (docs/MAIL.md).
+			@mail tls sni mail.josefssonit.se mta-sts.josefssonit.se autoconfig.josefssonit.se autodiscover.josefssonit.se ua-auto-config.josefssonit.se
+			route @mail {
+				proxy {
+					upstream stalwart:443
+					proxy_protocol v2
+				}
+			}
 			# Everything else goes to the edge.
 			@tls tls
 			route @tls {

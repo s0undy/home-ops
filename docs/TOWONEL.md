@@ -37,6 +37,7 @@ them; move the node image and the agent chart together.
 | `vps/towonel/compose.yaml` | hub + edge on the `edge` network, `data` volume |
 | `vps/blog/compose.yaml` | the blog and Anubis on the `edge` network, see [Blog](#blog) |
 | `vps/blog/policy.yaml` | Anubis bot policy |
+| `vps/stalwart/compose.yaml` | the mail server on the `edge` network, see [MAIL.md](MAIL.md) |
 | `vps/age.key` | VPS age key, **gitignored**; also in the password manager |
 | `.sops.yaml` | `vps/*.sops.env` is encrypted to the cluster key and the VPS key |
 | `kubernetes/apps/network/towonel-agent/` | agent chart (2 replicas) and the `external` DNSEndpoint |
@@ -48,14 +49,15 @@ them; move the node image and the agent chart together.
 
 ### VPS
 
-Three stacks share the `edge` bridge network (`10.250.0.0/24` and
-`fd00:ed9e::/64`), which the caddy stack creates. Only Caddy publishes TCP
-ports (80, 443, 8443); towonel publishes only 51820/udp for iroh. Caddy
-routes:
+Four stacks share the `edge` bridge network (`10.250.0.0/24` and
+`fd00:ed9e::/64`), which the caddy stack creates. Caddy publishes 80, 443 and
+8443/tcp, towonel only 51820/udp for iroh, and Stalwart the mail ports 25,
+465 and 993/tcp (plus 8080 on loopback). Caddy routes:
 
 | Listener | Match | Destination |
 | --- | --- | --- |
 | :443 | SNI `hub.josefssonit.se`, `josefssonit.se` or `www.josefssonit.se` | Caddy's own :8443 with PROXY v2 |
+| :443 | SNI `mail`, `mta-sts`, `autoconfig`, `autodiscover` or `ua-auto-config` under `josefssonit.se` | `stalwart:443` with PROXY v2, TLS not terminated |
 | :443 | any other TLS | edge `towonel:4443` with PROXY v2 |
 | :8443 | `hub.josefssonit.se` | TLS terminated, then hub `towonel:8443` over HTTP |
 | :8443 | `josefssonit.se` | TLS terminated, then `anubis:8080` over HTTP, which proxies to `blog:8080` |
@@ -77,11 +79,11 @@ The network has IPv6 so that Docker NATs published ports over IPv6 too. On
 an IPv4-only network, Docker maps the host's IPv6 ports to the container's
 IPv4 address, and IPv6 clients would lose their address.
 
-Firewall (ufw): 22/tcp, 80/tcp, 443/tcp, 8443/tcp and 51820/udp (iroh)
-inbound; everything else denied. ufw filters only traffic to the host
-itself: Docker DNATs published ports to the containers and accepts them in
-its own forward rules, so a published port is open whatever ufw says.
-Publish nothing beyond the ports above.
+Firewall (ufw): 22/tcp, 80/tcp, 443/tcp, 8443/tcp, 25/tcp, 465/tcp, 993/tcp
+(mail) and 51820/udp (iroh) inbound; everything else denied. ufw filters
+only traffic to the host itself: Docker DNATs published ports to the
+containers and accepts them in its own forward rules, so a published port is
+open whatever ufw says. Publish nothing beyond the ports above.
 
 Health: the edge serves `/health` on `127.0.0.1:9090`, the hub `/v1/health`
 on :8443 (plain HTTP). The compose healthcheck uses both; the image's own
@@ -100,6 +102,7 @@ until the agents reconnect.
   created by hand in Hostup, **DNS only**.
 - `josefssonit.se` and `www.josefssonit.se`: A and AAAA to the same
   addresses, also by hand and DNS only.
+- The mail records, also by hand; see [MAIL.md](MAIL.md).
 - `external.${SECRET_DOMAIN}`: CNAME to `hub`, from the DNSEndpoint in
   `towonel-agent/app/dnsendpoint.yaml`.
 - Every HTTPRoute on `envoy-external` gets a CNAME to `external`. All
@@ -139,7 +142,7 @@ From an empty VPS to a running hub:
    If doco-cd logs a permission error reading `/run/secrets/sops_age_key`,
    loosen the file's mode (`chmod 644`).
 5. Bootstrap doco-cd once. It deploys every stack under `vps/` (`caddy`,
-   then `blog` and `towonel`) and the `doco-cd` stack that keeps itself up to date from
+   then `blog`, `stalwart` and `towonel`) and the `doco-cd` stack that keeps itself up to date from
    then on; never run it again on the same host:
 
    ```sh
@@ -157,7 +160,7 @@ From an empty VPS to a running hub:
    ```
 
 6. Check:
-   - `docker compose ls` lists `blog`, `caddy`, `doco-cd` and `towonel`, and
+   - `docker compose ls` lists `blog`, `caddy`, `doco-cd`, `stalwart` and `towonel`, and
      `docker ps` shows `towonel` as healthy.
    - `docker logs caddy` shows `certificate obtained successfully` for
      `hub.josefssonit.se`.
@@ -259,8 +262,8 @@ with Caddy's hub port, so remap it).
 ## Other sites on the VPS
 
 Caddy owns :443. Every TLS connection goes to the edge unless its SNI
-matches a name in `@local` (or another route placed before `@tls`); those
-Caddy serves itself. A site listed there wins over the agent's
+matches a name in `@local`, which Caddy serves itself, or in `@mail`, which
+goes to Stalwart. A site listed there wins over the agent's
 `*.josefssonit.se` claim.
 
 To add a site:
@@ -313,11 +316,8 @@ known AI crawlers.
 
 ### Mail
 
-Mail does not need :443: the mail stack publishes SMTP (25/465/587) and
-IMAP (993) itself, which opens them regardless of ufw (add the ufw rules
-anyway, to keep the list above true). Only webmail, admin UI, autoconfig
-or MTA-STS go through Caddy as sites. Confirm outbound port 25 is open
-and reverse DNS (PTR) can be set before running mail here.
+Stalwart publishes SMTP and IMAP itself and takes only HTTPS from Caddy, as
+TLS passthrough (`@mail`) rather than as a site. See [MAIL.md](MAIL.md).
 
 ## Decisions and limitations
 

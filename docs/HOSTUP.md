@@ -31,6 +31,7 @@ must keep setting `image.repository`.
 | Record | Managed by |
 | --- | --- |
 | `hub`, apex and `www` A and AAAA | hand, in Hostup |
+| `mail` A and AAAA, and the mail records (see [MAIL.md](MAIL.md)) | hand, in Hostup |
 | `external` CNAME to `hub` | external-dns, from towonel-agent's DNSEndpoint |
 | a CNAME to `external` per HTTPRoute on `envoy-external` | external-dns |
 | `reg-cname.*` TXT | external-dns, its ownership records |
