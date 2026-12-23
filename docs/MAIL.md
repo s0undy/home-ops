@@ -37,7 +37,8 @@ Stalwart's database in the `stalwart_data` volume, **not in Git**.
 ### 1. HostUp and DNS
 
 1. Request [outbound port 25](https://hostup.se/en/support/open-port-25/)
-   for the IPv4 address. IPv6 is never blocked.
+   for the IPv4 address. IPv6 is never blocked. Test it as described under
+   [Outbound port 25](#outbound-port-25).
 2. Create by hand, DNS only: `mail` A `64.112.124.252` and AAAA
    `2a13:7c82:110:22::`, and CNAMEs to `mail.josefssonit.se` for `mta-sts`,
    `autoconfig`, `autodiscover` and `ua-auto-config`. The certificate covers
@@ -85,8 +86,9 @@ set -gx STALWART_URL http://127.0.0.1:8080
 set -gx STALWART_USER admin@josefssonit.se
 read -sgx STALWART_PASSWORD
 
-stalwart-cli query NetworkListener   # note the id of https
-stalwart-cli update NetworkListener <https-id> --field \
+set https (stalwart-cli query NetworkListener --json \
+    | jq -r 'select(.name=="https").id')
+stalwart-cli update NetworkListener $https --field \
     'overrideProxyTrustedNetworks={"10.250.0.0/24":true,"fd00:ed9e::/64":true}'
 
 # Auto-ban must never block Caddy.
@@ -102,9 +104,12 @@ the certificate:
 
 ```fish
 stalwart-cli create AcmeProvider --json '{"description":"Let\'s Encrypt","directory":"https://acme-v02.api.letsencrypt.org/directory","challengeType":"TlsAlpn01","contact":{"postmaster@josefssonit.se":true}}'
-stalwart-cli query Domain            # note the id of the domain
-stalwart-cli update Domain <domain-id> --field \
-    'certificateManagement={"@type":"Automatic","acmeProviderId":"<provider-id>"}'
+set provider (stalwart-cli query AcmeProvider --json | jq -r .id)
+set domain (stalwart-cli query Domain --json \
+    | jq -r 'select(.name=="josefssonit.se").id')
+echo "provider=$provider domain=$domain"   # one id each
+stalwart-cli update Domain $domain --field \
+    'certificateManagement={"@type":"Automatic","acmeProviderId":"'$provider'"}'
 ```
 
 `docker logs stalwart` shows `acme.order-completed`, and
@@ -119,7 +124,11 @@ stalwart-cli update Domain <domain-id> --field \
    ```fish
    stalwart-cli update SystemSettings --field services/pop3=null
    stalwart-cli update SystemSettings --field services/managesieve=null
-   stalwart-cli delete NetworkListener --ids <pop3s-id>,<sieve-id>,<http-id>
+   set ids (stalwart-cli query NetworkListener --json | jq -rs '[.[]
+       | select(.name=="pop3s" or .name=="sieve" or .name=="http").id]
+       | join(",")')
+   echo $ids   # three ids
+   stalwart-cli delete NetworkListener --ids $ids
    ```
 
 3. Run `docker restart stalwart`. From here on the CLI uses
@@ -129,8 +138,12 @@ stalwart-cli update Domain <domain-id> --field \
 ### 5. Mail records
 
 Take the zone file **after** the last restart (domain menu › View Zone File),
-since it follows the settings above. Add its records in HostUp by hand,
-except:
+since it follows the settings above. Remove the records below and the four
+CNAMEs that exist already, then paste the rest in HostUp under DNS
+Management › Import DNS Records › Zone file. Existing records are kept.
+Mail starts arriving with the MX record, so create the mailbox first.
+
+Leave out:
 
 - **CAA:** it admits only Stalwart's ACME account, so cert-manager and Caddy
   could no longer get certificates for the domain.
@@ -141,13 +154,72 @@ except:
 
 - `dig +short -x 64.112.124.252` returns `mail.josefssonit.se.`
 - Mail to and from Gmail arrives; "Show original" reports SPF, DKIM and DMARC
-  as `PASS`.
+  as `PASS`. Gmail shows `dkim=neutral (no key)` for the Ed25519 signature;
+  the RSA one is what counts.
+- Relaying is refused. The name at the end of the URL is the EHLO name, which
+  must be a full domain name:
+
+  ```sh
+  curl -sv smtp://mail.josefssonit.se/client.example.org \
+    --mail-from x@example.org --mail-rcpt someone@example.net \
+    -T /dev/null 2>&1 | grep '^<'   # ends with 550 5.7.1 Relay not allowed.
+  ```
+
 - `docker logs stalwart` shows real client addresses, over IPv6 too, never
   `10.250.0.x`.
 - The blog, the hub and a cluster hostname still answer on :443.
 
 After a few weeks without failures in the TLS reports, set MTA-STS to
 `enforce` and update its `_mta-sts` record.
+
+## Delivery problems
+
+`delivery.*` events in `docker logs stalwart` say what happened to a message;
+Management › Emails › Queued shows what is still waiting.
+
+### Outbound port 25
+
+On 2026-12-23 about half of the IPv4 connections to port 25 timed out (Gmail
+and Microsoft 5/10, while IPv4 :443 and IPv6 :25 had 10/10), although HostUp
+showed the port as open. Stalwart tries IPv4 first, so a message then waits
+over two minutes before it goes out over IPv6 or is retried. To test, on the
+VPS:
+
+```sh
+ip=$(getent ahostsv4 gmail-smtp-in.l.google.com | awk 'NR==1{print $1}')
+ok=0; for i in $(seq 20); do
+  timeout 3 bash -c "exec 3<>/dev/tcp/$ip/25" 2>/dev/null && ok=$((ok+1))
+done; echo "$ok/20"
+```
+
+### Microsoft blocks the address
+
+On 2026-12-23 Outlook.com and Hotmail rejected `64.112.124.252` with `550
+5.7.1 … (S3140)`: the address or its network is on Microsoft's own list. The
+message bounces and is not retried. Unlike `S3150`, `S3140` does not clear by
+itself: ask for removal at <https://olcsupport.office.com/> and answer the
+first automatic refusal. Microsoft 365 uses a separate list.
+
+This shows whether an address on the VPS is blocked, without sending
+anything. `250` means it is not:
+
+```sh
+python3 - 64.112.124.252 <<'PY'
+import smtplib, sys
+s = smtplib.SMTP(timeout=20, source_address=(sys.argv[1], 0))
+print(s.connect("eur.olc.protection.outlook.com", 25)[0])
+s.ehlo("mail.josefssonit.se"); s.starttls(); s.ehlo("mail.josefssonit.se")
+print(s.mail("postmaster@josefssonit.se")); s.quit()
+PY
+```
+
+### Changing the IPv4 address
+
+Add the new address next to the old one in HostUp, request port 25 for it and
+run the test above before giving up the old one. `hub`, the apex, `www` and
+`mail` all point at the address, and it needs its own PTR. The tunnel is down
+until `hub` is updated. Moving to another network in HostUp also changes the
+IPv6 address.
 
 ## Operations
 
@@ -188,4 +260,8 @@ After a few weeks without failures in the TLS reports, set MTA-STS to
   <https://stalw.art/docs/server/dns/records/>
 - HostUp: <https://hostup.se/en/support/open-port-25/>,
   <https://hostup.se/en/support/reverse-dns-ptr/>,
+  <https://hostup.se/en/support/change-ip-address/>,
+  <https://hostup.se/en/support/vps-ip-addresses/>,
   <https://hostup.se/en/support/vps-firewall/>
+- Microsoft's blocklists:
+  <https://docs.hetzner.com/robot/dedicated-server/troubleshooting/microsoft-blacklist/>
