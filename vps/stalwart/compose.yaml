@@ -1,0 +1,42 @@
+---
+services:
+  stalwart:
+    image: ghcr.io/stalwartlabs/stalwart:v1.3.2@sha256:387e8b7a1ff8b51356c67b7f9df2e4832d6f9015ed17237324a5d0207619028a
+    container_name: stalwart
+    init: true
+    restart: unless-stopped
+    # The binary carries a file capability, which needs it in the bounding set.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    # HTTPS is not published: Caddy passes it through from :443.
+    ports:
+      - 25:25/tcp
+      - 465:465/tcp
+      - 993:993/tcp
+      # Setup wizard and recovery mode only, over an SSH tunnel (docs/MAIL.md).
+      - 127.0.0.1:8080:8080/tcp
+    volumes:
+      - etc:/etc/stalwart
+      - data:/var/lib/stalwart
+    ulimits:
+      nofile: 65536
+    # Stalwart sizes its caches from this limit.
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  etc:
+  data:
+
+# Created by the caddy stack (see .doco-cd.yml here).
+networks:
+  default:
+    name: edge
+    external: true

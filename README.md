@@ -46,7 +46,7 @@ The repository should look something like this. (Subject to change)
 ```
 📁 .github            # Github workflows and Renovate config
 📁 bootstrap          # Contains necessary bootstrap components
-📁 docs               # Runbooks: BOOTSTRAP.md, HOSTUP.md, TOWONEL.md, PROXMOX-MONITORING.md, TRUENAS-MONITORING.md, ACTIONS-RUNNERS.md
+📁 docs               # Runbooks: BOOTSTRAP.md, HOSTUP.md, TOWONEL.md, MAIL.md, PROXMOX-MONITORING.md, TRUENAS-MONITORING.md, ACTIONS-RUNNERS.md
 📁 kubernetes
 └── 📁 apps           # Contains all applications and resources that flux will apply
 └── 📁 components     # Re-usable kustomize components
