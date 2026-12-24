@@ -39,8 +39,8 @@ Stalwart's database in the `stalwart_data` volume, **not in Git**.
 1. Request [outbound port 25](https://hostup.se/en/support/open-port-25/)
    for the IPv4 address. IPv6 is never blocked. Test it as described under
    [Outbound port 25](#outbound-port-25).
-2. Create by hand, DNS only: `mail` A `64.112.124.252` and AAAA
-   `2a13:7c82:110:22::`, and CNAMEs to `mail.josefssonit.se` for `mta-sts`,
+2. Create by hand, DNS only: `mail` A `95.141.241.146` and AAAA
+   `2a13:7c81:fff::166`, and CNAMEs to `mail.josefssonit.se` for `mta-sts`,
    `autoconfig`, `autodiscover` and `ua-auto-config`. The certificate covers
    all five, and one name that does not resolve fails the whole order.
 3. Set [PTR](https://hostup.se/en/support/reverse-dns-ptr/) to
@@ -152,7 +152,7 @@ Leave out:
 
 ### 6. Check
 
-- `dig +short -x 64.112.124.252` returns `mail.josefssonit.se.`
+- `dig +short -x 95.141.241.146` returns `mail.josefssonit.se.`
 - Mail to and from Gmail arrives; "Show original" reports SPF, DKIM and DMARC
   as `PASS`. Gmail shows `dkim=neutral (no key)` for the Ed25519 signature;
   the RSA one is what counts.
@@ -204,10 +204,10 @@ This shows whether an address on the VPS is blocked, without sending
 anything. `250` means it is not:
 
 ```sh
-python3 - 64.112.124.252 <<'PY'
+python3 - 95.141.241.146 <<'PY'
 import smtplib, sys
-s = smtplib.SMTP(timeout=20, source_address=(sys.argv[1], 0))
-print(s.connect("eur.olc.protection.outlook.com", 25)[0])
+s = smtplib.SMTP("eur.olc.protection.outlook.com", 25, timeout=20,
+    source_address=(sys.argv[1], 0))
 s.ehlo("mail.josefssonit.se"); s.starttls(); s.ehlo("mail.josefssonit.se")
 print(s.mail("postmaster@josefssonit.se")); s.quit()
 PY
