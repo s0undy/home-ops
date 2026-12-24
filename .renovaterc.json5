@@ -159,7 +159,6 @@
       matchFileNames: [
         'kubernetes/apps/kube-system/metrics-server/**',
         'kubernetes/apps/kube-system/reloader/**',
-        'kubernetes/apps/o11y/victoria-logs/**',
       ],
       matchUpdateTypes: [
         'patch',

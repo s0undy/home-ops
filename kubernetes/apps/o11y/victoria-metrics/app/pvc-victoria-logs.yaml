@@ -1,0 +1,16 @@
+---
+# Created by the victoria-logs StatefulSet that VLSingle replaced, and adopted under
+# its old name to keep the logs. Declared here so a rebuilt cluster gets it too.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: server-volume-victoria-logs-0
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 50Gi
+  storageClassName: ceph-rbd

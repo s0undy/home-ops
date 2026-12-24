@@ -5,6 +5,7 @@ metadata:
   name: victoria-metrics
 spec:
   dependsOn:
+    - name: grafana-operator # provides the GrafanaDashboard CRD
     - name: prometheus-operator-crds # provides the ScrapeConfig and PrometheusRule CRDs
     - name: rook-ceph-cluster
       namespace: rook-ceph

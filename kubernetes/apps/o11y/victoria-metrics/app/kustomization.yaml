@@ -6,5 +6,6 @@ resources:
   - ./ocirepository.yaml
   - ./prometheusrule-oom.yaml
   - ./prometheusrule-proxmox.yaml
+  - ./pvc-victoria-logs.yaml
   - ./scrapeconfig-ceph.yaml
   - ./scrapeconfig-proxmox-node.yaml
