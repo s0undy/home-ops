@@ -12,19 +12,21 @@ kind: ScrapeConfig
 metadata:
   name: proxmox-node
 spec:
-  # NOT "node-exporter" — that job belongs to the Talos VMs, and every expression in
-  # the stock node-exporter mixin PrometheusRule matches job="node-exporter". Reusing
-  # the name would silently point those alerts at the hypervisors too.
-  jobName: proxmox-node
   scrapeInterval: 30s
   staticConfigs:
     - targets:
         - 172.16.24.11:9100
         - 172.16.24.12:9100
         - 172.16.24.13:9100
-  # Strip the port so `instance` matches the `proxmox` job's bare-IP labels, which lets
-  # a panel join pve_* and node_* series for the same host.
   relabelings:
+    # NOT "node-exporter" — that job belongs to the Talos VMs, and every expression in
+    # the stock node-exporter mixin PrometheusRule matches job="node-exporter". Reusing
+    # the name would silently point those alerts at the hypervisors too.
+    # VictoriaMetrics' converter drops jobName, so `job` is set here instead.
+    - targetLabel: job
+      replacement: proxmox-node
+    # Strip the port so `instance` matches the `proxmox` job's bare-IP labels, which lets
+    # a panel join pve_* and node_* series for the same host.
     - sourceLabels: ["__address__"]
       regex: "([^:]+):.*"
       targetLabel: instance

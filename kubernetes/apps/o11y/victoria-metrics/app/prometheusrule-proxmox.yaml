@@ -3,10 +3,6 @@
 #
 # The chart's node-exporter mixin rules all match job="node-exporter", which is the
 # Talos VMs, so these hosts would otherwise have no alert coverage at all.
-#
-# Kept as a standalone PrometheusRule rather than another entry in the HelmRelease's
-# additionalPrometheusRulesMap (where the OomKilled rule lives) because a group this
-# size is far easier to read and edit as real YAML than as an inline values blob.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:

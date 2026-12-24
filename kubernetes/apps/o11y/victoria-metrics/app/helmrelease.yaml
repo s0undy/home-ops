@@ -1,0 +1,103 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: victoria-metrics
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: victoria-metrics
+  interval: 1h
+  values:
+    fullnameOverride: victoria-metrics
+    global:
+      image:
+        registry: quay.io
+    victoria-metrics-operator:
+      operator:
+        # Removes a converted object when its ServiceMonitor, PodMonitor,
+        # PrometheusRule or ScrapeConfig is deleted.
+        enable_converter_ownership: true
+    vmsingle:
+      route:
+        enabled: true
+        annotations:
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: VictoriaMetrics
+          gethomepage.dev/group: Observability
+          gethomepage.dev/icon: victoriametrics.png
+          gethomepage.dev/description: Metrics storage and query
+          # Route is named vmsingle-victoria-metrics but the pods are labelled vmsingle
+          gethomepage.dev/pod-selector: app.kubernetes.io/name=vmsingle
+        hostnames:
+          - "vmetrics.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+      spec:
+        retentionPeriod: 90d
+        # The CPU request keeps the operator from adding its default CPU limit.
+        resources:
+          requests:
+            cpu: 100m
+          limits:
+            memory: 2Gi
+        storage:
+          storageClassName: ceph-rbd
+          resources:
+            requests:
+              storage: 50Gi
+        useStrictSecurity: true
+    vmagent:
+      spec:
+        extraArgs:
+          # kube-apiserver serves about 15.6 MB of metrics; the default is 16 MiB.
+          promscrape.maxScrapeSize: 32MiB
+        resources:
+          requests:
+            cpu: 50m
+          limits:
+            memory: 1Gi
+        scrapeInterval: 30s
+        useStrictSecurity: true
+    vmalert:
+      spec:
+        useStrictSecurity: true
+    alertmanager:
+      spec:
+        externalURL: https://alertmanager.${SECRET_DOMAIN}
+        image:
+          repository: prometheus/alertmanager
+        storage:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: ceph-rbd
+              resources:
+                requests:
+                  storage: 1Gi
+    grafana:
+      enabled: false
+    # Everything below stays off while kube-prometheus-stack runs: the operator
+    # already converts its monitors and rules, and a second node-exporter cannot
+    # bind port 9100. See stage 3 in docs/VICTORIAMETRICS.md.
+    defaultDashboards:
+      enabled: false
+    defaultRules:
+      enabled: false
+    coreDns:
+      enabled: false
+    kubeApiServer:
+      enabled: false
+    kubeControllerManager:
+      enabled: false
+    kubeEtcd:
+      enabled: false
+    kubeScheduler:
+      enabled: false
+    kubelet:
+      enabled: false
+    kube-state-metrics:
+      enabled: false
+    prometheus-node-exporter:
+      enabled: false

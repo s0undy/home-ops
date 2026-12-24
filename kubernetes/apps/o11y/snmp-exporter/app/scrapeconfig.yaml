@@ -11,7 +11,6 @@ kind: ScrapeConfig
 metadata:
   name: truenas
 spec:
-  jobName: truenas
   metricsPath: /snmp
   params:
     module: ["truenas"]
@@ -26,6 +25,9 @@ spec:
   # The exporter is a proxy, like blackbox-exporter: the NAS goes in as the ?target=
   # parameter and the request is sent to the exporter Service instead.
   relabelings:
+    # VictoriaMetrics' converter drops jobName, so `job` is set here instead.
+    - targetLabel: job
+      replacement: truenas
     - sourceLabels: ["__address__"]
       targetLabel: __param_target
     - sourceLabels: ["__param_target"]

@@ -4,7 +4,6 @@ kind: ScrapeConfig
 metadata:
   name: proxmox
 spec:
-  jobName: proxmox
   metricsPath: /pve
   scrapeInterval: 1m
   params:
@@ -19,6 +18,9 @@ spec:
   # The exporter is a proxy, like blackbox-exporter: the PVE host goes in as the
   # ?target= parameter and the request is sent to the exporter Service instead.
   relabelings:
+    # VictoriaMetrics' converter drops jobName, so `job` is set here instead.
+    - targetLabel: job
+      replacement: proxmox
     - sourceLabels: ["__address__"]
       targetLabel: __param_target
     - sourceLabels: ["__param_target"]

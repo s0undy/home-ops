@@ -35,7 +35,7 @@ the VM alerts at the hypervisors as well._
 | `nvme_metrics.py` textfile collector | `nvme_*` for the NVMe drives — endurance, media errors, spare, temperature |
 
 The repo side (ScrapeConfig, alert rules, dashboards) lives in
-[kubernetes/apps/o11y/kube-prometheus-stack/app/](../kubernetes/apps/o11y/kube-prometheus-stack/app/)
+[kubernetes/apps/o11y/victoria-metrics/app/](../kubernetes/apps/o11y/victoria-metrics/app/)
 and [kubernetes/apps/o11y/grafana-operator/instance/grafanadashboard.yaml](../kubernetes/apps/o11y/grafana-operator/instance/grafanadashboard.yaml).
 
 ## 📦 Install

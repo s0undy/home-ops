@@ -4,7 +4,7 @@
 # comment in kubernetes/apps/rook-ceph/rook-ceph/cluster/helmrelease.yaml), so the mgr
 # prometheus module is scraped directly.
 #
-# It sits with kube-prometheus-stack rather than under rook-ceph because it is pure
+# It sits with victoria-metrics rather than under rook-ceph because it is pure
 # Prometheus scrape config for a target that has no in-cluster workload of its own.
 #
 # Only the active mgr returns metrics — the standbys answer 200 with an empty body — so
@@ -14,7 +14,6 @@ kind: ScrapeConfig
 metadata:
   name: ceph
 spec:
-  jobName: ceph
   scrapeInterval: 30s
   honorLabels: true
   staticConfigs:
@@ -24,3 +23,7 @@ spec:
         - 172.16.52.13:9283
       labels:
         cluster: rook-ceph
+  relabelings:
+    # VictoriaMetrics' converter drops jobName, so `job` is set here instead.
+    - targetLabel: job
+      replacement: ceph

@@ -1,6 +1,6 @@
 ---
 # Alerts for the TrueNAS NAS scraped over SNMP. These sit with the exporter rather than
-# with kube-prometheus-stack because snmp-exporter is the in-cluster workload that
+# with victoria-metrics because snmp-exporter is the in-cluster workload that
 # produces them — the same split as pve-exporter.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
