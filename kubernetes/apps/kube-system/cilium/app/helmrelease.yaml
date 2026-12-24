@@ -57,12 +57,18 @@ spec:
         serviceMonitor:
           enabled: true
       replicas: 1
+      resources:
+        requests:
+          memory: 192Mi
       rollOutPods: true
     prometheus:
       enabled: true
       serviceMonitor:
         enabled: true
         trustCRDsExist: true
+    resources:
+      requests:
+        memory: 512Mi
     rollOutCiliumPods: true
     routingMode: native
     securityContext:
