@@ -15,5 +15,4 @@ resources:
   - ./pve-exporter/ks.yaml
   - ./snmp-exporter/ks.yaml
   - ./umami/ks.yaml
-  - ./victoria-logs/ks.yaml
   - ./victoria-metrics/ks.yaml

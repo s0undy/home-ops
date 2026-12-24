@@ -9,7 +9,7 @@ standalone VictoriaLogs charts.
 | --- | --- | --- |
 | 1 | VictoriaMetrics next to Prometheus | Live since 2026-12-24 |
 | 2 | Grafana, Kromgo and Homepage read from it | Done |
-| 4 | Logs move into the same release | Written, not deployed |
+| 4 | Logs move into the same release | Done |
 | 3 | Remove kube-prometheus-stack | **To do** from 2027-01-07 |
 
 Deploy the stages one at a time, in the order of the table, and run the checks
