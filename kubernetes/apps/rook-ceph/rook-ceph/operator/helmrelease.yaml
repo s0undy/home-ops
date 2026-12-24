@@ -27,6 +27,9 @@ spec:
       enabled: true
     image:
       repository: ghcr.io/rook/ceph
+    resources:
+      requests:
+        memory: 256Mi
     csi:
       enableCephfsDriver: false
       serviceMonitor:

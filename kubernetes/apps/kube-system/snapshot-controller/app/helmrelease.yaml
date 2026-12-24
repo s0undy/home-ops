@@ -11,6 +11,12 @@ spec:
   values:
     controller:
       replicaCount: 2
+      resources:
+        requests:
+          cpu: 10m
+          memory: 96Mi
+        limits:
+          memory: 256Mi
       serviceMonitor:
         create: true
     webhook:

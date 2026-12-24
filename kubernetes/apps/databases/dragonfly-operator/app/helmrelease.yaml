@@ -14,6 +14,12 @@ spec:
       image:
         # Chart default is docker.dragonflydb.io (Docker Hub, rate limited)
         repository: ghcr.io/dragonflydb/operator
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
     grafanaDashboard:
       enabled: true
       folder: Dragonfly

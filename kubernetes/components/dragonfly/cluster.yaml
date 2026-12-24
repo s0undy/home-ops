@@ -20,6 +20,6 @@ spec:
   resources:
     requests:
       cpu: 25m
-      memory: ${DRAGONFLY_MEMORY:=768Mi}
+      memory: 128Mi
     limits:
       memory: ${DRAGONFLY_MEMORY:=768Mi}

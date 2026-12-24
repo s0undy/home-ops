@@ -40,7 +40,7 @@ spec:
             target:
               kind: Deployment
               name: (kustomize-controller|helm-controller|source-controller)
-          - # Increase the memory limits
+          - # Set the memory requests and limits
             patch: |
               apiVersion: apps/v1
               kind: Deployment
@@ -52,11 +52,29 @@ spec:
                     containers:
                       - name: manager
                         resources:
+                          requests:
+                            memory: 192Mi
                           limits:
                             memory: 1Gi
             target:
               kind: Deployment
               name: (kustomize-controller|helm-controller|source-controller)
+          - patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: all
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: manager
+                        resources:
+                          requests:
+                            memory: 128Mi
+            target:
+              kind: Deployment
+              name: notification-controller
           - # Enable in-memory kustomize builds
             patch: |
               - op: add

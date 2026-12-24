@@ -152,7 +152,7 @@ spec:
             resources:
               requests:
                 cpu: 100m
-                memory: 256Mi
+                memory: 768Mi
               limits:
                 memory: 2Gi
           # Consumes arq:crawler. Kept in this pod so Recreate stops every
@@ -179,7 +179,7 @@ spec:
             resources:
               requests:
                 cpu: 100m
-                memory: 256Mi
+                memory: 768Mi
               limits:
                 memory: 2Gi
       frontend:
