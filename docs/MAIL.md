@@ -223,10 +223,6 @@ IPv6 address.
 
 ## Operations
 
-- **Backup:** none yet. Losing the VPS or `stalwart_data` loses all mail.
-  Stalwart can back itself up to a directory or S3 while running
-  (<https://stalw.art/docs/management/backup/>); copying the files of a
-  running server is not a backup.
 - **Updates:** Renovate opens a PR per release; read the release notes. Any
   1.x installs over an older one, but going back is not supported.
 - **DKIM:** keys do not rotate with manual DNS.
@@ -249,6 +245,45 @@ IPv6 address.
 
 - **Removing it:** delete the MX record first, then the stack. doco-cd keeps
   the volumes.
+
+## To do
+
+Not set up yet, most important first.
+
+- [ ] **Backups.** Losing the VPS or `stalwart_data` loses all mail. Stalwart
+  can [back itself up](https://stalw.art/docs/management/backup/) to a
+  directory or S3 while running (Settings › Storage › Data Retention ›
+  Backup); copying the files of a running server is not a backup.
+  - Use S3 off the VPS. Credentials with only `s3:PutObject` are enough.
+  - Expire old backups in the bucket, since Stalwart never deletes any.
+  - Encrypt them, and keep the key in the password manager: the server's own
+    copy is inside the backup.
+  - Include `stalwart_etc`, and test a restore.
+- [ ] **MFA for all services.** Enable
+  [TOTP](https://stalw.art/docs/auth/authentication/2fa/) on every account,
+  the admin first; no setting enforces it. IMAP, SMTP, CalDAV and CardDAV
+  clients then stop accepting the account password, so give each one OAuth or
+  an [app password](https://stalw.art/docs/auth/authentication/app-password/).
+- [ ] **Anubis/CrowdSec.** Stalwart already
+  [bans](https://stalw.art/docs/server/auto-ban/) addresses that guess
+  passwords or scan.
+  - CrowdSec would add shared blocklists and cover the whole VPS. Its hub has
+    nothing for Stalwart, only a
+    [third-party parser](https://github.com/bu5hm4nn/crowdsec-stalwart).
+    Blocking must also cover traffic forwarded to containers, which bypasses
+    ufw.
+  - Anubis only helps for the web admin. It needs Caddy to terminate TLS for
+    `mail`, and must not challenge JMAP, CalDAV, CardDAV or OAuth clients.
+- [ ] **Metrics and monitoring.** Enable the
+  [Prometheus endpoint](https://stalw.art/docs/telemetry/metrics/prometheus/)
+  **with credentials**, since it is served on the public HTTPS listener, and
+  scrape it from the cluster with a `ScrapeConfig`. Alert on the queue,
+  failed deliveries, certificate expiry and the ports being unreachable.
+  Stalwart's own alerts need the Enterprise edition.
+- [ ] **Logging.** Logs exist only in Docker on the VPS, 3 files of 10 MB. Send
+  them to VictoriaLogs in the cluster, from Docker or with Stalwart's
+  [OpenTelemetry exporter](https://stalw.art/docs/telemetry/tracing/opentelemetry/).
+  VictoriaLogs must not become public without authentication.
 
 ## Sources
 
