@@ -10,7 +10,7 @@ spec:
   interval: 1h
   values:
     config:
-      prometheus: http://kube-prometheus-stack-prometheus.o11y.svc.cluster.local:9090
+      prometheus: http://vmsingle-victoria-metrics.o11y.svc.cluster.local:8428
       gallery:
         enabled: true
       cache:

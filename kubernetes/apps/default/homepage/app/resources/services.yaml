@@ -10,10 +10,10 @@
         icon: alertmanager.png
         description: Alert routing and silencing
         # Replaces the pod status the discovered tile used to get.
-        siteMonitor: http://kube-prometheus-stack-alertmanager.o11y.svc.cluster.local:9093/-/healthy
+        siteMonitor: http://vmalertmanager-victoria-metrics.o11y.svc.cluster.local:9093/-/healthy
         widget:
           type: prometheusmetric
-          url: http://kube-prometheus-stack-prometheus.o11y.svc.cluster.local:9090
+          url: http://vmsingle-victoria-metrics.o11y.svc.cluster.local:8428
           refreshInterval: 30000
           metrics:
             # Alertmanager exports one series per replica; max() keeps the number

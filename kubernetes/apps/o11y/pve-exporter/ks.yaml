@@ -5,7 +5,7 @@ metadata:
   name: pve-exporter
 spec:
   dependsOn:
-    - name: kube-prometheus-stack # provides the ScrapeConfig CRD and the Prometheus that reads it
+    - name: prometheus-operator-crds # provides the ScrapeConfig CRD
     - name: grafana-operator # provides the GrafanaDashboard CRD
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2

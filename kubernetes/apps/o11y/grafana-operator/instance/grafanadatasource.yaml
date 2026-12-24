@@ -10,9 +10,11 @@ spec:
   datasource:
     type: prometheus
     name: prometheus
+    # The victoria-metrics chart writes this UID into the dashboards it creates.
+    uid: VictoriaMetrics
     access: proxy
     isDefault: true
-    url: http://prometheus-operated.o11y.svc.cluster.local:9090
+    url: http://vmsingle-victoria-metrics.o11y.svc.cluster.local:8428
 ---
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDatasource
@@ -28,7 +30,7 @@ spec:
     access: proxy
     jsonData:
       implementation: prometheus
-    url: http://alertmanager-operated.o11y.svc.cluster.local:9093
+    url: http://vmalertmanager-victoria-metrics.o11y.svc.cluster.local:9093
 ---
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDatasource
