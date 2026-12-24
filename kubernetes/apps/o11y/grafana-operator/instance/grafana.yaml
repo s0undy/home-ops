@@ -58,6 +58,9 @@ spec:
         spec:
           containers:
             - name: grafana
+              resources:
+                requests:
+                  memory: 448Mi
               env:
                 - name: GF_SECURITY_ADMIN_PASSWORD
                   valueFrom:

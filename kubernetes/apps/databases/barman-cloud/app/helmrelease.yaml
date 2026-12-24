@@ -9,4 +9,10 @@ spec:
     kind: OCIRepository
     name: barman-cloud
   interval: 1h
-  # No values :O
+  values:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi

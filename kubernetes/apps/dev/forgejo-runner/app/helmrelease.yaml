@@ -24,6 +24,9 @@ spec:
       image:
         repository: git.erwanleboucher.dev/eleboucher/runner-k8s-plugin
         tag: 13.3.1@sha256:efb3dedcdd60ce99243dd3d560bf1fad2a06bb1f27a689feb9a220b84e3497e2
+    resources:
+      requests:
+        memory: 64Mi
     podLabels:
       runner: forgejo-runner
     runnerConfig: |
@@ -73,7 +76,7 @@ spec:
             resources:
               requests:
                 cpu: 100m
-                memory: 256Mi
+                memory: 768Mi
               # golangci-lint on k8s/cert-manager dependents peaks near 3 GB
               limits:
                 memory: 4Gi

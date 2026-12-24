@@ -175,6 +175,20 @@ kubeEtcd:
       endpoints:
         - port: http-metrics
           scheme: http
+kube-state-metrics: # peaked at 151 MiB in the old stack
+  resources:
+    requests:
+      cpu: 10m
+      memory: 160Mi
+    limits:
+      memory: 512Mi
+prometheus-node-exporter: # peaked at 35 MiB in the old stack
+  resources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      memory: 128Mi
 kubelet:
   vmScrape:
     spec:

@@ -9,5 +9,8 @@ spec:
     name: flux-operator
   interval: 1h
   values:
+    resources:
+      requests:
+        memory: 256Mi
     serviceMonitor:
       create: true

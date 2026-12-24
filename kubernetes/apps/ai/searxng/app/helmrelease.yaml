@@ -44,9 +44,9 @@ spec:
             resources:
               requests:
                 cpu: 25m
-                memory: 256Mi
+                memory: 192Mi
               limits:
-                memory: 1Gi
+                memory: 512Mi
         pod:
           # Image files are owned by searxng (977); the entrypoint only warns
           # about mismatched ownership, but match it anyway

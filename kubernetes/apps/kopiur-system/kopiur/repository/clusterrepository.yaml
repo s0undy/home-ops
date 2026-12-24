@@ -21,5 +21,18 @@ spec:
       name: kopiur-repository-secret
       namespace: kopiur-system
       key: KOPIA_PASSWORD
+  maintenance:
+    mover:
+      resources:
+        requests:
+          memory: 512Mi
+        limits:
+          memory: 2Gi
+  moverDefaults:
+    resources:
+      requests:
+        memory: 128Mi
+      limits:
+        memory: 2Gi
   scheduleDefaults:
     timezone: ${TZ}
