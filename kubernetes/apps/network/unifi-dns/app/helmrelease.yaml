@@ -25,6 +25,12 @@ spec:
               secretKeyRef:
                 name: &secret unifi-dns-secret
                 key: api-key
+        resources:
+          requests:
+            cpu: 10m
+            memory: 48Mi
+          limits:
+            memory: 256Mi
         livenessProbe:
           httpGet:
             path: /healthz
@@ -37,6 +43,12 @@ spec:
             port: http-webhook
           initialDelaySeconds: 10
           timeoutSeconds: 5
+    resources:
+      requests:
+        cpu: 10m
+        memory: 96Mi
+      limits:
+        memory: 256Mi
     triggerLoopOnEvent: true
     policy: sync
     sources:

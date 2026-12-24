@@ -29,12 +29,24 @@ spec:
           # 50 of Hostup's 300 requests per 5 minutes.
           - name: REQUEST_BUDGET
             value: "250"
+        resources:
+          requests:
+            cpu: 10m
+            memory: 48Mi
+          limits:
+            memory: 256Mi
     extraArgs:
       - --crd-source-apiversion=externaldns.k8s.io/v1alpha1
       - --crd-source-kind=DNSEndpoint
       - --gateway-name=envoy-external
       - --txt-wildcard-replacement=wildcard
       - --webhook-provider-write-timeout=55s
+    resources:
+      requests:
+        cpu: 10m
+        memory: 96Mi
+      limits:
+        memory: 256Mi
     triggerLoopOnEvent: true
     policy: sync
     sources: ["crd", "gateway-httproute"]
