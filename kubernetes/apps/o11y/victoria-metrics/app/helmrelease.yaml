@@ -41,6 +41,7 @@ spec:
         resources:
           requests:
             cpu: 100m
+            memory: 1Gi
           limits:
             memory: 2Gi
         storage:
@@ -57,6 +58,7 @@ spec:
         resources:
           requests:
             cpu: 50m
+            memory: 256Mi
           limits:
             memory: 1Gi
         scrapeInterval: 30s
@@ -101,6 +103,7 @@ spec:
         resources:
           requests:
             cpu: 50m
+            memory: 256Mi
           limits:
             memory: 1500Mi
         # The IDs that own the existing data.
@@ -131,6 +134,7 @@ spec:
         resources:
           requests:
             cpu: 10m
+            memory: 64Mi
           limits:
             memory: 500Mi
         # Directory of the victoria-logs-collector chart this replaced. Its
