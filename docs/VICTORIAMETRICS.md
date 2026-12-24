@@ -7,10 +7,10 @@ standalone VictoriaLogs charts.
 
 | Stage | What | Status |
 | --- | --- | --- |
-| 1 | VictoriaMetrics next to Prometheus | Written, not deployed |
-| 2 | Grafana, Kromgo and Homepage read from it | Written, not deployed |
+| 1 | VictoriaMetrics next to Prometheus | Live since 2026-12-24 |
+| 2 | Grafana, Kromgo and Homepage read from it | Done |
 | 4 | Logs move into the same release | Written, not deployed |
-| 3 | Remove kube-prometheus-stack | **To do**, 14 days after stage 1 is live |
+| 3 | Remove kube-prometheus-stack | **To do** from 2027-01-07 |
 
 Deploy the stages one at a time, in the order of the table, and run the checks
 of each before the next.
@@ -67,7 +67,9 @@ kubectl -n o11y get vmsingle,vmagent,vmalert,vmalertmanager
 - `count by (job) (up)` returns the same jobs on `vmetrics.${SECRET_DOMAIN}` as
   in Prometheus, including `ceph`, `proxmox`, `proxmox-node` and `truenas`.
 - `up == 0` returns nothing that is not also down in Prometheus.
-- `vmalert_alerting_rules_errors_total > 0` returns nothing.
+- This returns nothing. Skip the first 10 minutes after a start, when vmalert
+  logs a few errors until VMSingle is ready:
+  `sum(increase({__name__=~"vmalert_(alerting|recording)_rules_errors_total"}[10m])) > 0`
 - After a week, check how full the `vmsingle-victoria-metrics` volume is.
   Prometheus needed 32 GB for 30 days. Grow the claim if 90 days will not fit.
 
@@ -99,7 +101,7 @@ ones arrive from all four nodes, `jit-talos-04` included.
 
 ## Stage 3: remove kube-prometheus-stack
 
-**Do this 14 days after stage 1 is live**, in one pull request. VictoriaMetrics
+**Do this from 2027-01-07**, 14 days after stage 1, in one pull request. VictoriaMetrics
 then has 14 days of history. The older 16 days in Prometheus are dropped, not
 imported.
 
@@ -198,7 +200,7 @@ so expect a short gap in node metrics.
   `kube-prometheus-stack-*` jobs, which go away, and `coredns`, which the new
   chart calls `core-dns`.
 - [ ] `cluster:node_cpu:ratio_rate5m` returns a value. The CPU badge uses it.
-- [ ] `vmalert_alerting_rules_errors_total > 0` returns nothing.
+- [ ] The query for rule errors from stage 1 returns nothing.
 
 Then clean up what the uninstall leaves behind. **This deletes the old metrics
 for good:**

@@ -37,7 +37,7 @@ If you find this interesting and want to get started doing something similar I c
 - [Multus](https://github.com/k8snetworkplumbingwg/multus-cni): Attaches a dedicated VPN network to the pods that need it.
 - [CloudNativePG](https://github.com/cloudnative-pg/cloudnative-pg): PostgreSQL for applications, with backups handled by [Barman Cloud](https://github.com/cloudnative-pg/plugin-barman-cloud).
 - [SOPS](https://github.com/getsops/sops): Managed secrets for Kubernetes which are committed to Git.
-- [Kromgo](https://github.com/home-operations/kromgo): Serves the cluster stat badges at the top of this README from Prometheus, without exposing Prometheus itself.
+- [Kromgo](https://github.com/home-operations/kromgo): Serves the cluster stat badges at the top of this README from VictoriaMetrics, without exposing VictoriaMetrics itself.
 - [Spegel](https://github.com/spegel-org/spegel): Stateless cluster local OCI registry mirror.
 
 ### Directory

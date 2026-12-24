@@ -5,7 +5,7 @@ metadata:
   name: kromgo
 spec:
   dependsOn:
-    - name: kube-prometheus-stack # provides the ServiceMonitor CRD and the Prometheus it queries
+    - name: victoria-metrics # the metrics store it queries
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
