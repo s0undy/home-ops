@@ -98,7 +98,7 @@ until the agents reconnect.
 
 ### DNS
 
-- `hub.josefssonit.se`: A `64.112.124.252` and AAAA `2a13:7c82:110:22::`,
+- `hub.josefssonit.se`: A `95.141.241.146` and AAAA `2a13:7c81:fff::166`,
   created by hand in Hostup, **DNS only**.
 - `josefssonit.se` and `www.josefssonit.se`: A and AAAA to the same
   addresses, also by hand and DNS only.
@@ -197,13 +197,13 @@ From an empty VPS to a running hub:
 3. Test through the VPS regardless of DNS:
 
    ```sh
-   curl -s --resolve echo.josefssonit.se:443:64.112.124.252 \
+   curl -s --resolve echo.josefssonit.se:443:95.141.241.146 \
      https://echo.josefssonit.se/ | jq '.headers["X-Forwarded-For"]'
    ```
 
    Expect the wildcard certificate and your public IP. Repeat over IPv6
    from a host that has it (`curl -6`, address
-   `[2a13:7c82:110:22::]`), or open the site on a phone on mobile data:
+   `[2a13:7c81:fff::166]`), or open the site on a phone on mobile data:
    Envoy's access log (`downstream_remote_address`) should show the
    client's own IPv6 address, never `10.250.0.1` or `fd00:ed9e::1`.
 
@@ -252,7 +252,7 @@ with Caddy's hub port, so remap it).
   ```sh
   curl -fsS https://hub.josefssonit.se:8443/v1/health
   curl -fsS https://hub.josefssonit.se/v1/health   # via :443
-  curl -sI --resolve echo.josefssonit.se:80:64.112.124.252 \
+  curl -sI --resolve echo.josefssonit.se:80:95.141.241.146 \
     http://echo.josefssonit.se/x   # 301 to https, Server: Caddy
   ```
 
@@ -390,12 +390,7 @@ Envoy's :80, with nothing gained over a redirect.
 
 ### IPv6
 
-The VPS has `2a13:7c82:110:22::/64` on `eth0`. HostUp shows
-`2a13:7c82:110::/56` with the gateway in block `00`, which suggests one /64
-per VPS; ask HostUp before using other addresses. The host address ends in
-`::` (all-zero interface ID, the subnet-router anycast address); it works
-on a non-routing host, but `::1` would be tidier if IPv6 problems ever show
-up.
+The VPS has `2a13:7c81:fff::166`; ask HostUp before using other addresses.
 
 ### Compared to Cloudflare
 
