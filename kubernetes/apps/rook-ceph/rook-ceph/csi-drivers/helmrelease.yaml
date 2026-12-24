@@ -32,7 +32,17 @@ spec:
           # then reports as the misleading "no mds (Metadata Server) is up".
           # prefer-crc negotiates v2 and still upgrades to secure if Ceph requires it.
           ms_mode: prefer-crc
+        controllerPlugin:
+          resources:
+            attacher: { requests: { memory: 64Mi } }
+            plugin: { requests: { memory: 64Mi } }
+            provisioner: { requests: { memory: 64Mi } }
+            resizer: { requests: { memory: 64Mi } }
+            snapshotter: { requests: { memory: 64Mi } }
         nodePlugin:
+          resources:
+            plugin: { requests: { memory: 96Mi } }
+            registrar: { requests: { memory: 32Mi } }
           tolerations: &gpuNodeToleration
             # The node plugins are DaemonSets and must reach the tainted GPU node
             # jit-talos-04, or a pod scheduled there can never mount a Ceph volume.
@@ -48,5 +58,15 @@ spec:
         enabled: true
         name: rook-ceph.rbd.csi.ceph.com
         snapshotPolicy: volumeSnapshot
+        controllerPlugin:
+          resources:
+            attacher: { requests: { memory: 64Mi } }
+            plugin: { requests: { memory: 64Mi } }
+            provisioner: { requests: { memory: 64Mi } }
+            resizer: { requests: { memory: 64Mi } }
+            snapshotter: { requests: { memory: 64Mi } }
         nodePlugin:
+          resources:
+            plugin: { requests: { memory: 128Mi } }
+            registrar: { requests: { memory: 32Mi } }
           tolerations: *gpuNodeToleration
