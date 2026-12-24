@@ -11,7 +11,9 @@ resources:
   - ./grafana-operator/ks.yaml
   - ./kromgo/ks.yaml
   - ./kube-prometheus-stack/ks.yaml
+  - ./prometheus-operator-crds/ks.yaml
   - ./pve-exporter/ks.yaml
   - ./snmp-exporter/ks.yaml
   - ./umami/ks.yaml
   - ./victoria-logs/ks.yaml
+  - ./victoria-metrics/ks.yaml

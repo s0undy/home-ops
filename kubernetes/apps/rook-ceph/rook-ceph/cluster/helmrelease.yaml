@@ -34,7 +34,7 @@ spec:
       # dropping one mgr and duplicating another — and it writes only an EndpointSlice,
       # which the Prometheus ServiceMonitor SD (role: endpoints) cannot see anyway.
       # The mgr is scraped directly instead; see the `ceph` ScrapeConfig under
-      # kubernetes/apps/o11y/kube-prometheus-stack/app.
+      # kubernetes/apps/o11y/victoria-metrics/app.
 
     # -- Settings for the block pool snapshot class
     # @default -- See [RBD Snapshots](../Storage-Configuration/Ceph-CSI/ceph-csi-snapshot.md#rbd-snapshots)
