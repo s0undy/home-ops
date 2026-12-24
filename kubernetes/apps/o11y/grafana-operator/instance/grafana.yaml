@@ -74,6 +74,15 @@ spec:
                     secretKeyRef:
                       name: grafana-oidc
                       key: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+                # grafana-operator 5.26.0 switches between these two names, and each
+                # switch restarts Grafana. With both set, the pod stays the same.
+                # Keep them last, and the version equal to grafanadatasource.yaml.
+                # Remove both once a release has the fix:
+                # https://github.com/grafana/grafana-operator/issues/3058
+                - name: GF_INSTALL_PLUGINS
+                  value: victoriametrics-logs-datasource 0.29.0
+                - name: GF_PLUGINS_PREINSTALL_SYNC
+                  value: victoriametrics-logs-datasource@0.29.0
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
