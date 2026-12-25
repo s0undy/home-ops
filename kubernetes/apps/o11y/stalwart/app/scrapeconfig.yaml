@@ -1,0 +1,55 @@
+---
+# Stalwart's own metrics, over the public HTTPS listener. The credentials are
+# also set in Stalwart itself (docs/MAIL.md, "Metrics").
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: stalwart
+spec:
+  scheme: HTTPS
+  metricsPath: /metrics/prometheus
+  scrapeInterval: 1m
+  basicAuth:
+    username:
+      name: stalwart-metrics
+      key: username
+    password:
+      name: stalwart-metrics
+      key: password
+  staticConfigs:
+    - targets:
+        - mail.josefssonit.se
+  relabelings:
+    # VictoriaMetrics' converter drops jobName, so `job` is set here instead.
+    - targetLabel: job
+      replacement: stalwart
+    - targetLabel: instance
+      replacement: mail.josefssonit.se
+---
+# The mail ports from outside, and the certificate they serve. Port 25 is left
+# out because the home connection cannot reach port 25 anywhere.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: stalwart-probe
+spec:
+  metricsPath: /probe
+  params:
+    module: ["tcp_tls"]
+  scrapeInterval: 1m
+  scrapeTimeout: 15s
+  staticConfigs:
+    - targets:
+        - mail.josefssonit.se:465
+        - mail.josefssonit.se:993
+  # The exporter is a proxy: the target goes in as the ?target= parameter and the
+  # request is sent to the exporter Service instead.
+  relabelings:
+    - targetLabel: job
+      replacement: stalwart-probe
+    - sourceLabels: ["__address__"]
+      targetLabel: __param_target
+    - sourceLabels: ["__param_target"]
+      targetLabel: instance
+    - targetLabel: __address__
+      replacement: blackbox-exporter.o11y.svc.cluster.local:9115

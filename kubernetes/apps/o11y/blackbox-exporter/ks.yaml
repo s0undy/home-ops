@@ -1,0 +1,22 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: blackbox-exporter
+spec:
+  dependsOn:
+    - name: prometheus-operator-crds # provides the ServiceMonitor CRD
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: blackbox-exporter
+      namespace: o11y
+  interval: 1h
+  path: ./kubernetes/apps/o11y/blackbox-exporter/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: o11y
+  wait: false

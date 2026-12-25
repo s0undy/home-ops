@@ -27,6 +27,7 @@ you ──SSH tunnel──▶ 127.0.0.1:8080 ───▶ stalwart:8080 (setup, 
 | `vps/stalwart/compose.yaml` | the server, its volumes and published ports |
 | `vps/stalwart/.doco-cd.yml` | deploy after caddy, which owns the `edge` network |
 | `vps/caddy/Caddyfile` | the `@mail` route: the five names below |
+| `kubernetes/apps/o11y/stalwart/` | scraping, alerts and dashboard, see [Metrics](#metrics) |
 
 Everything else (accounts, listeners, DKIM keys, certificates, mail) is in
 Stalwart's database in the `stalwart_data` volume, **not in Git**.
@@ -221,6 +222,54 @@ run the test above before giving up the old one. `hub`, the apex, `www` and
 until `hub` is updated. Moving to another network in HostUp also changes the
 IPv6 address.
 
+## Metrics
+
+VMAgent in the cluster scrapes
+`https://mail.josefssonit.se/metrics/prometheus` every minute with a password,
+and blackbox-exporter opens a TLS connection to 465 and 993. The dashboard is
+Mail › Stalwart in Grafana. The alerts are in
+`kubernetes/apps/o11y/stalwart/app/prometheusrule.yaml`; Alertmanager has no
+receivers yet, so they only show in Grafana.
+
+- **No queue size:** only the Enterprise edition exports it. Many retries in an
+  hour raise an alert instead.
+- **Port 25 is not watched:** the home connection cannot reach port 25 anywhere.
+- **Empty panels are normal:** a counter appears when its event first happens,
+  and starts over when Stalwart restarts.
+
+### Setting or changing the password
+
+Never enable the endpoint without a password, since it is public. With the CLI
+set up as in [step 3](#3-proxy-trust-and-certificate) and
+`STALWART_URL=https://mail.josefssonit.se`, in fish:
+
+```fish
+set pw (openssl rand -hex 24)
+stalwart-cli update Metrics --field \
+    'prometheus={"@type":"Enabled","authUsername":"vmagent","authSecret":{"@type":"Value","secret":"'$pw'"}}'
+stalwart-cli create Action/ReloadSettings --json '{}'   # or nothing changes
+
+# 401, then 200
+curl -so /dev/null -w '%{http_code}\n' \
+    https://mail.josefssonit.se/metrics/prometheus
+curl -so /dev/null -w '%{http_code}\n' -u vmagent:$pw \
+    https://mail.josefssonit.se/metrics/prometheus
+echo $pw
+```
+
+Put the same password in the cluster with
+`sops edit kubernetes/apps/o11y/stalwart/app/secret.sops.yaml`:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: stalwart-metrics
+stringData:
+  username: vmagent
+  password: <the password>
+```
+
 ## Operations
 
 - **Updates:** Renovate opens a PR per release; read the release notes. Any
@@ -274,12 +323,8 @@ Not set up yet, most important first.
     ufw.
   - Anubis only helps for the web admin. It needs Caddy to terminate TLS for
     `mail`, and must not challenge JMAP, CalDAV, CardDAV or OAuth clients.
-- [ ] **Metrics and monitoring.** Enable the
-  [Prometheus endpoint](https://stalw.art/docs/telemetry/metrics/prometheus/)
-  **with credentials**, since it is served on the public HTTPS listener, and
-  scrape it from the cluster with a `ScrapeConfig`. Alert on the queue,
-  failed deliveries, certificate expiry and the ports being unreachable.
-  Stalwart's own alerts need the Enterprise edition.
+- [ ] **Alert delivery.** Give Alertmanager a receiver, and watch port 25 from
+  somewhere that can reach it.
 - [ ] **Logging.** Logs exist only in Docker on the VPS, 3 files of 10 MB. Send
   them to VictoriaLogs in the cluster, from Docker or with Stalwart's
   [OpenTelemetry exporter](https://stalw.art/docs/telemetry/tracing/opentelemetry/).
@@ -292,7 +337,8 @@ Not set up yet, most important first.
   <https://stalw.art/docs/server/reverse-proxy/>,
   <https://stalw.art/docs/server/reverse-proxy/proxy-protocol/>,
   <https://stalw.art/docs/server/tls/acme/configuration/>,
-  <https://stalw.art/docs/server/dns/records/>
+  <https://stalw.art/docs/server/dns/records/>,
+  <https://stalw.art/docs/telemetry/metrics/prometheus/>
 - HostUp: <https://hostup.se/en/support/open-port-25/>,
   <https://hostup.se/en/support/reverse-dns-ptr/>,
   <https://hostup.se/en/support/change-ip-address/>,

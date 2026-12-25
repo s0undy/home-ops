@@ -1,0 +1,92 @@
+---
+# Stalwart's counters are missing until their event first happens. increase() in
+# VictoriaMetrics counts a series that first appears with a value below 10 as
+# starting from 0, so the first event is not lost. increase_pure() has no such
+# limit, but Prometheus also loads these rules until it is removed (stage 3 in
+# docs/VICTORIAMETRICS.md) and does not know it.
+#
+# The community edition does not export the queue size, so a stuck queue is
+# inferred from the number of retries.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: stalwart
+spec:
+  groups:
+    - name: stalwart
+      rules:
+        - alert: StalwartDown
+          expr: up{job="stalwart"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: The mail server {{ $labels.instance }} is not responding to scrapes.
+
+        - alert: StalwartPortDown
+          expr: probe_success{job="stalwart-probe"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: Mail port {{ $labels.instance }} does not accept TLS connections.
+
+        # Stalwart renews with a third of the lifetime left, 30 days for Let's Encrypt.
+        - alert: StalwartCertificateExpiring
+          expr: probe_ssl_earliest_cert_expiry{job="stalwart-probe"} - time() < 14 * 86400
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: The certificate on {{ $labels.instance }} expires in {{ $value | humanizeDuration }} and has not been renewed.
+
+        - alert: StalwartDeliveryFailed
+          expr: increase(stalwart_delivery_dsn_perm_fail_total{job="stalwart"}[1h]) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: Stalwart gave up delivering to {{ printf "%.0f" $value }} recipients in the last hour.
+
+        - alert: StalwartDoubleBounce
+          expr: increase(stalwart_delivery_double_bounce_total{job="stalwart"}[1h]) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: Stalwart could neither deliver {{ printf "%.0f" $value }} messages nor tell the sender in the last hour.
+
+        - alert: StalwartManyRetries
+          expr: increase(stalwart_queue_rescheduled_total{job="stalwart"}[1h]) > 10
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Stalwart postponed deliveries {{ printf "%.0f" $value }} times in the last hour, so mail may be stuck in the queue.
+
+        - alert: StalwartAcmeErrors
+          expr: |
+            sum by (instance) (
+              increase({__name__=~"stalwart_acme_(error|order_invalid|auth_error|auth_too_many_attempts)_total",job="stalwart"}[6h])
+            ) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: Stalwart logged {{ printf "%.0f" $value }} certificate renewal errors in the last 6 hours.
+
+        - alert: StalwartStoreErrors
+          expr: |
+            sum by (instance) (
+              increase({__name__=~"stalwart_store_(rocksdb_error|filesystem_error|data_corruption|unexpected_error)_total",job="stalwart"}[1h])
+            ) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: Stalwart logged {{ printf "%.0f" $value }} database errors in the last hour.
+
+        # The container limit is 2 GiB (vps/stalwart/compose.yaml).
+        - alert: StalwartMemoryHigh
+          expr: stalwart_server_memory_bytes{job="stalwart"} > 1.6 * 1024 * 1024 * 1024
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: Stalwart uses {{ $value | humanize1024 }}B of its 2 GiB memory limit.
