@@ -132,6 +132,16 @@ spec:
         k8sCollector:
           decolorizeFields:
             - _msg
+          # The first field with a value becomes _msg. This list replaces the
+          # default, which is the first three.
+          msgFields:
+            - message
+            - msg
+            - log
+            - event # Authentik
+            - fields.message # towonel-agent
+            - body # Eneo
+            - x-envoy-origin-path # Envoy access logs, which have no message
           streamFields:
             - kubernetes.pod_name
             - kubernetes.pod_namespace
