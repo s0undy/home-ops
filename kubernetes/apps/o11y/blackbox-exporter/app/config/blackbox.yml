@@ -1,0 +1,9 @@
+modules:
+  # Connects, completes a verified TLS handshake and disconnects. Reports
+  # probe_success and probe_ssl_earliest_cert_expiry.
+  tcp_tls:
+    prober: tcp
+    timeout: 10s
+    tcp:
+      preferred_ip_protocol: ip4
+      tls: true

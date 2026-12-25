@@ -1,0 +1,18 @@
+---
+# Our own rather than grafana.com 23498, most of whose metric names no longer
+# exist in Stalwart 1.x.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: stalwart
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folder: Mail
+  datasources:
+    - inputName: DS_PROMETHEUS
+      datasourceName: prometheus
+  configMapRef:
+    name: stalwart-dashboards
+    key: stalwart-dashboard.json

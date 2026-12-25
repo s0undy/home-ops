@@ -1,0 +1,22 @@
+---
+# Monitoring for the mail server on the VPS (docs/MAIL.md). The server itself is
+# the Compose stack in vps/stalwart.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: stalwart
+spec:
+  dependsOn:
+    - name: prometheus-operator-crds # provides the ScrapeConfig and PrometheusRule CRDs
+    - name: grafana-operator # provides the GrafanaDashboard CRD
+  interval: 1h
+  path: ./kubernetes/apps/o11y/stalwart/app
+  # No postBuild.substituteFrom: envsubst would replace Grafana's `${...}` tokens
+  # in app/config/stalwart-dashboard.json.
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: o11y
+  wait: false
