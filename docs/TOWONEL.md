@@ -38,10 +38,12 @@ them; move the node image and the agent chart together.
 | `vps/blog/compose.yaml` | the blog and Anubis on the `edge` network, see [Blog](#blog) |
 | `vps/blog/policy.yaml` | Anubis bot policy |
 | `vps/stalwart/compose.yaml` | the mail server on the `edge` network, see [MAIL.md](MAIL.md) |
+| `vps/vlagent/compose.yaml` | sends the logs to the cluster, see [Logs](#logs) |
 | `vps/age.key` | VPS age key, **gitignored**; also in the password manager |
 | `.sops.yaml` | `vps/*.sops.env` is encrypted to the cluster key and the VPS key |
 | `kubernetes/apps/network/towonel-agent/` | agent chart (2 replicas) and the `external` DNSEndpoint |
 | `…/towonel-agent/app/secret.sops.yaml` | invite token (`TOWONEL_INVITE_TOKEN`) |
+| `kubernetes/apps/o11y/vps-logs/` | receives the logs from the VPS |
 | `kubernetes/apps/network/envoy-gateway/app/envoy.yaml` | `envoy-external` policy: optional PROXY v2, no HTTP/3 |
 | `kubernetes/apps/network/hostup-dns/` | external-dns, DNS-only records (see [HOSTUP.md](HOSTUP.md)) |
 
@@ -49,10 +51,11 @@ them; move the node image and the agent chart together.
 
 ### VPS
 
-Four stacks share the `edge` bridge network (`10.250.0.0/24` and
+Five stacks share the `edge` bridge network (`10.250.0.0/24` and
 `fd00:ed9e::/64`), which the caddy stack creates. Caddy publishes 80, 443 and
 8443/tcp, towonel only 51820/udp for iroh, and Stalwart the mail ports 25,
-465 and 993/tcp (plus 8080 on loopback). Caddy routes:
+465 and 993/tcp (plus 8080 on loopback). vlagent publishes nothing. Caddy
+routes:
 
 | Listener | Match | Destination |
 | --- | --- | --- |
@@ -142,7 +145,7 @@ From an empty VPS to a running hub:
    If doco-cd logs a permission error reading `/run/secrets/sops_age_key`,
    loosen the file's mode (`chmod 644`).
 5. Bootstrap doco-cd once. It deploys every stack under `vps/` (`caddy`,
-   then `blog`, `stalwart` and `towonel`) and the `doco-cd` stack that keeps itself up to date from
+   then `blog`, `stalwart`, `towonel` and `vlagent`) and the `doco-cd` stack that keeps itself up to date from
    then on; never run it again on the same host:
 
    ```sh
@@ -160,7 +163,8 @@ From an empty VPS to a running hub:
    ```
 
 6. Check:
-   - `docker compose ls` lists `blog`, `caddy`, `doco-cd`, `stalwart` and `towonel`, and
+   - `docker compose ls` lists `blog`, `caddy`, `doco-cd`, `stalwart`,
+     `towonel` and `vlagent`, and
      `docker ps` shows `towonel` as healthy.
    - `docker logs caddy` shows `certificate obtained successfully` for
      `hub.josefssonit.se`.
@@ -318,6 +322,47 @@ known AI crawlers.
 
 Stalwart publishes SMTP and IMAP itself and takes only HTTPS from Caddy, as
 TLS passthrough (`@mail`) rather than as a site. See [MAIL.md](MAIL.md).
+
+## Logs
+
+vlagent on the VPS sends the output of every container, `auth.log` and
+`ufw.log` to VictoriaLogs, where they are kept for 90 days.
+
+```text
+log files ──▶ vlagent ──▶ towonel:8427 ══iroh QUIC══▶ towonel-agent
+          ──▶ vmauth-vps-logs:8427 ──▶ vlsingle
+```
+
+- **Not public.** The agent asks the edge to open port 8427
+  (`agent.tcpServices`), which it does inside the towonel container. Only the
+  `edge` network reaches it, as long as `vps/towonel/compose.yaml` does not
+  publish it.
+- **Write only.** VMAuth accepts one token and one path, `/insert/native`, and
+  sets `source=vps` on every line. Whoever takes over the VPS can add lines but
+  not read, change or delete any.
+- **Outages.** vlagent keeps up to 2 GiB on disk and sends it later. It does not
+  retry what is answered with 400 or 404. The alerts `VpsLogsMissing` and
+  `VictoriaLogsRejectsLogs` cover both cases.
+- **No Docker socket.** vlagent reads Docker's log files, read-only. Docker does
+  not promise to keep their location or format.
+
+In Grafana, select a container by its `tag` logging option, or a host log by
+`app`:
+
+```text
+{hostname="jit-vps",attrs.tag="caddy"} | unpack_json
+{hostname="jit-vps",app="auth"} "Failed password"
+```
+
+- Give every new container a `tag`, or only its ID tells its lines apart.
+- Lines from `auth.log` and `ufw.log` carry the time they were read. Those
+  already in the files at the first start all get that moment.
+- Caddy and the blog write no access logs.
+
+To change the token, put the same value in `vps/vlagent/secret.sops.env`
+(`remoteWrite_bearerToken`) and
+`kubernetes/apps/o11y/vps-logs/app/secret.sops.yaml` (`token`) with
+`sops edit`. Lines wait on the VPS until both sides have it.
 
 ## Decisions and limitations
 
