@@ -1,0 +1,25 @@
+---
+# VictoriaLogs has no login of its own, so Envoy asks Authentik first. Who may
+# sign in is decided by the bindings of the Authentik application
+# (docs/VICTORIAMETRICS.md, "Signing in to VictoriaLogs").
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: vlogs-oidc
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: vlsingle-victoria-metrics
+  oidc:
+    provider:
+      issuer: https://auth.${SECRET_DOMAIN}/application/o/victorialogs/
+      # Set explicitly so that the policy stays valid while Authentik is down:
+      # Envoy Gateway would otherwise have to look them up there.
+      authorizationEndpoint: https://auth.${SECRET_DOMAIN}/application/o/authorize/
+      tokenEndpoint: https://auth.${SECRET_DOMAIN}/application/o/token/
+    clientIDRef:
+      name: vlogs-oidc
+    clientSecret:
+      name: vlogs-oidc
+    redirectURL: https://vlogs.${SECRET_DOMAIN}/oauth2/callback

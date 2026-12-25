@@ -20,6 +20,12 @@ spec:
           origin: envoy-external.network.svc.cluster.local:443
         - hostname: "*.${SECRET_DOMAIN}"
           origin: envoy-external.network.svc.cluster.local:443
+      # Logs from the VPS (docs/TOWONEL.md, "Logs"). The edge opens this port
+      # inside its container; never publish it in vps/towonel/compose.yaml.
+      tcpServices:
+        - name: vps-logs
+          origin: vmauth-vps-logs.o11y.svc.cluster.local:8427
+          listen_port: 8427
     controllers:
       main:
         annotations:

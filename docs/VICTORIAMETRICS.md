@@ -50,6 +50,31 @@ VLAgent ──▶ VLSingle ◀── Grafana
 | `vmalertmanager-victoria-metrics` | 9093 | from stage 3 |
 | `vmalert-victoria-metrics` | 8080 | proxied by VMSingle |
 
+## Signing in to VictoriaLogs
+
+VictoriaLogs has no login, so Envoy sends visitors to `vlogs.${SECRET_DOMAIN}`
+through Authentik first (`securitypolicy-vlogs.yaml`). Grafana and the
+collectors use the Service inside the cluster and are not affected. Scripts
+cannot use the hostname any more; use `kubectl port-forward` instead.
+
+The Authentik side is set up by hand, **before** the policy is deployed:
+
+1. Read the client ID and secret:
+
+   ```sh
+   sops decrypt kubernetes/apps/o11y/victoria-metrics/app/secret-vlogs-oidc.sops.yaml
+   ```
+
+2. In Authentik, create an application with the slug `victorialogs` and an
+   OAuth2/OpenID provider: client type Confidential, the client ID and secret
+   from step 1, and the strict redirect URI
+   `https://vlogs.${SECRET_DOMAIN}/oauth2/callback`.
+3. Bind the application to the group or users who may read the logs. **Without
+   a binding, every Authentik user can.**
+
+To check, open `vlogs.${SECRET_DOMAIN}` in a private window: it asks for a
+login, and refuses a user without a binding.
+
 ## Stage 1: next to Prometheus
 
 - Adds `prometheus-operator-crds` and `victoria-metrics`, and moves the Ceph and

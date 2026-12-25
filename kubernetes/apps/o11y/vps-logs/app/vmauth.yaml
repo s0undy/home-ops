@@ -1,0 +1,25 @@
+---
+# A separate VMAuth, because the chart's own one lets anyone read metrics and
+# logs without a login.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: vps-logs
+spec:
+  port: "8427"
+  # /metrics, /-/reload and the like, which would otherwise be on 8427 too.
+  internalListenPort: "8426"
+  userSelector:
+    matchLabels:
+      vmauth: vps-logs
+  # Logs requests without a valid token.
+  unauthorizedUserAccessSpec:
+    access_log: {}
+  # The CPU request keeps the operator from adding its default CPU limit.
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  useStrictSecurity: true

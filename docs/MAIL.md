@@ -270,6 +270,25 @@ stringData:
   password: <the password>
 ```
 
+## Logs
+
+The log also goes to VictoriaLogs, see [TOWONEL.md](TOWONEL.md#logs). In
+Grafana, this lists the deliveries:
+
+```text
+{hostname="jit-vps",attrs.tag="stalwart"} "(delivery."
+    | extract "queueId = <queue>," | extract " (<event>) "
+```
+
+Failed logins are logged at `debug` and are therefore missing. To
+[raise them](https://stalw.art/docs/telemetry/events/) to `info`:
+
+```sh
+stalwart-cli create EventTracingLevel --field event=auth.failed \
+    --field level=info
+stalwart-cli create Action/ReloadSettings --json '{}'
+```
+
 ## Operations
 
 - **Updates:** Renovate opens a PR per release; read the release notes. Any
@@ -325,10 +344,6 @@ Not set up yet, most important first.
     `mail`, and must not challenge JMAP, CalDAV, CardDAV or OAuth clients.
 - [ ] **Alert delivery.** Give Alertmanager a receiver, and watch port 25 from
   somewhere that can reach it.
-- [ ] **Logging.** Logs exist only in Docker on the VPS, 3 files of 10 MB. Send
-  them to VictoriaLogs in the cluster, from Docker or with Stalwart's
-  [OpenTelemetry exporter](https://stalw.art/docs/telemetry/tracing/opentelemetry/).
-  VictoriaLogs must not become public without authentication.
 
 ## Sources
 

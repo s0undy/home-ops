@@ -26,6 +26,7 @@ services:
       options:
         max-size: 10m
         max-file: "3"
+        tag: blog
 
   # Caddy proxies the site here; Anubis passes good requests to the blog.
   anubis:
@@ -56,6 +57,7 @@ services:
       options:
         max-size: 10m
         max-file: "3"
+        tag: anubis
 
 # Created by the caddy stack (see .doco-cd.yml here).
 networks:

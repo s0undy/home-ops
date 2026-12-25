@@ -106,6 +106,8 @@ spec:
             sectionName: https
       spec:
         retentionPeriod: 90d
+        # The volume is 50Gi. Drops the oldest logs instead of filling it up.
+        retentionMaxDiskSpaceUsageBytes: 45GiB
         resources:
           requests:
             cpu: 50m

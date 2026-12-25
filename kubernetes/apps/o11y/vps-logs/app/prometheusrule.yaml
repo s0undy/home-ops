@@ -1,0 +1,27 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: vps-logs
+spec:
+  groups:
+    - name: vps-logs
+      rules:
+        # doco-cd logs every 5 minutes, so the VPS is never quiet for long.
+        - alert: VpsLogsMissing
+          expr: sum(increase(vmauth_user_requests_total{username="vps"}[30m])) == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: No logs have arrived from the VPS for 30 minutes.
+
+        # vlagent does not retry a block that is answered with 400, so these
+        # logs are lost. A likely cause is a vlagent version that VictoriaLogs
+        # does not understand.
+        - alert: VictoriaLogsRejectsLogs
+          expr: sum(increase(vl_http_errors_total{path="/insert/native"}[15m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: VictoriaLogs rejected {{ printf "%.0f" $value }} requests from log collectors in the last 15 minutes.
