@@ -1,0 +1,20 @@
+---
+# Receives the logs of the VPS (docs/TOWONEL.md, "Logs"). The sender is the
+# Compose stack in vps/vlagent.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: vps-logs
+spec:
+  dependsOn:
+    - name: prometheus-operator-crds # provides the PrometheusRule CRD
+    - name: victoria-metrics # provides the VMAuth and VMUser CRDs
+  interval: 1h
+  path: ./kubernetes/apps/o11y/vps-logs/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: o11y
+  wait: false

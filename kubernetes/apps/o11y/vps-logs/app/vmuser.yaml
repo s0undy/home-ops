@@ -1,0 +1,25 @@
+---
+# The VPS may only write. The headers replace whatever the sender sets, so its
+# lines always carry source=vps and cannot pass as logs from elsewhere.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMUser
+metadata:
+  name: vps
+  labels:
+    vmauth: vps-logs
+spec:
+  name: vps
+  tokenRef:
+    name: vps-logs
+    key: token
+  targetRefs:
+    - crd:
+        kind: VLSingle
+        name: victoria-metrics
+        namespace: o11y
+      paths:
+        - /insert/native
+      headers:
+        - "AccountID: 0"
+        - "ProjectID: 0"
+        - "VL-Extra-Fields: source=vps"

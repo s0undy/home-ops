@@ -18,3 +18,4 @@ resources:
   - ./stalwart/ks.yaml
   - ./umami/ks.yaml
   - ./victoria-metrics/ks.yaml
+  - ./vps-logs/ks.yaml
