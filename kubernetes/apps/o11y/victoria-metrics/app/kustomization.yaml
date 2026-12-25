@@ -9,3 +9,5 @@ resources:
   - ./pvc-victoria-logs.yaml
   - ./scrapeconfig-ceph.yaml
   - ./scrapeconfig-proxmox-node.yaml
+  - ./secret-vlogs-oidc.sops.yaml
+  - ./securitypolicy-vlogs.yaml
