@@ -63,12 +63,6 @@ Flux recursively searches the `kubernetes/` directory for the most top level `ku
 
 [Renovate](https://github.com/renovatebot/renovate) watches over the repo looking for dependency updates, such as new versions of containers and when they are found a pull-request is automagically created in this repository. [konflate](https://github.com/home-operations/konflate) renders a diff of the `HelmRelease` and `Kustomization` changes on every pull-request so I can see exactly what will change in the cluster. When I merge these pull-requests, Flux will detect changes to the repository and apply them to the cluster. Magic! ✨
 
-## Network
-<details>
-  <summary>Click to view the network topology</summary>
-  SoonTM
-</details>
-
 ## 🌐 DNS
 
 ### Cluster/Public

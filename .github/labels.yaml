@@ -20,6 +20,25 @@
   color: "0e8a16"
 - name: area/just
   color: "0e8a16"
+# Topics
+- name: backup
+  color: "5319e7"
+  description: Backups and restores
+- name: dns
+  color: "5319e7"
+  description: DNS records, zones and certificates
+- name: mail
+  color: "5319e7"
+  description: Stalwart mail server
+- name: monitoring
+  color: "5319e7"
+  description: Metrics, logs, alerts and dashboards
+- name: rustfs
+  color: "5319e7"
+  description: RustFS on TrueNAS
+- name: vps
+  color: "5319e7"
+  description: Stacks on the VPS
 # Renovate Types
 - name: renovate/container
   color: "027fa0"

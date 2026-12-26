@@ -291,6 +291,8 @@ stalwart-cli create Action/ReloadSettings --json '{}'
 
 ## Operations
 
+- **Backups:** none yet. Losing the VPS or `stalwart_data` loses all mail, see
+  [#1582](https://github.com/s0undy/home-ops/issues/1582).
 - **Updates:** Renovate opens a PR per release; read the release notes. Any
   1.x installs over an older one, but going back is not supported.
 - **DKIM:** keys do not rotate with manual DNS.
@@ -313,37 +315,6 @@ stalwart-cli create Action/ReloadSettings --json '{}'
 
 - **Removing it:** delete the MX record first, then the stack. doco-cd keeps
   the volumes.
-
-## To do
-
-Not set up yet, most important first.
-
-- [ ] **Backups.** Losing the VPS or `stalwart_data` loses all mail. Stalwart
-  can [back itself up](https://stalw.art/docs/management/backup/) to a
-  directory or S3 while running (Settings › Storage › Data Retention ›
-  Backup); copying the files of a running server is not a backup.
-  - Use S3 off the VPS. Credentials with only `s3:PutObject` are enough.
-  - Expire old backups in the bucket, since Stalwart never deletes any.
-  - Encrypt them, and keep the key in the password manager: the server's own
-    copy is inside the backup.
-  - Include `stalwart_etc`, and test a restore.
-- [ ] **MFA for all services.** Enable
-  [TOTP](https://stalw.art/docs/auth/authentication/2fa/) on every account,
-  the admin first; no setting enforces it. IMAP, SMTP, CalDAV and CardDAV
-  clients then stop accepting the account password, so give each one OAuth or
-  an [app password](https://stalw.art/docs/auth/authentication/app-password/).
-- [ ] **Anubis/CrowdSec.** Stalwart already
-  [bans](https://stalw.art/docs/server/auto-ban/) addresses that guess
-  passwords or scan.
-  - CrowdSec would add shared blocklists and cover the whole VPS. Its hub has
-    nothing for Stalwart, only a
-    [third-party parser](https://github.com/bu5hm4nn/crowdsec-stalwart).
-    Blocking must also cover traffic forwarded to containers, which bypasses
-    ufw.
-  - Anubis only helps for the web admin. It needs Caddy to terminate TLS for
-    `mail`, and must not challenge JMAP, CalDAV, CardDAV or OAuth clients.
-- [ ] **Alert delivery.** Give Alertmanager a receiver, and watch port 25 from
-  somewhere that can reach it.
 
 ## Sources
 
