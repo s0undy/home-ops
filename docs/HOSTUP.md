@@ -25,6 +25,7 @@ must keep setting `image.repository`.
 | `kubernetes/apps/cert-manager/cert-manager/app/` | cert-manager, its webhook and the ClusterIssuer |
 | `…/cert-manager/app/secret.sops.yaml` | `hostup-api-key`: the same API key |
 | `kubernetes/apps/network/envoy-gateway/app/certificate.yaml` | the wildcard certificate |
+| `scripts/truenas-acme/hostup-dns.py` | solves the DNS01 challenges of the NAS, see [RUSTFS.md](RUSTFS.md#the-certificate) |
 
 ## Records
 
@@ -36,6 +37,7 @@ must keep setting `image.repository`.
 | a CNAME to `external` per HTTPRoute on `envoy-external` | external-dns |
 | `reg-cname.*` TXT | external-dns, its ownership records |
 | `_acme-challenge` TXT | cert-manager, only during a challenge |
+| `_acme-challenge.horrea` and `_acme-challenge.horrea-10` TXT | TrueNAS, only during a challenge |
 
 - external-dns runs with `policy: sync`: removing an HTTPRoute removes its
   record. It leaves records without its ownership TXT alone.
@@ -53,11 +55,12 @@ moving the zone to other nameservers, turn off DNSSEC in Hostup and wait
 until the DS is gone from `.se`, or validating resolvers will refuse every
 name.
 
-## The API key
+## The API keys
 
-Both webhooks share one key from Hostup's
-[API Management](https://cloud.hostup.se/api-management), with the
-`write:dns` scope and limited to the zone.
+There are two keys from Hostup's
+[API Management](https://cloud.hostup.se/api-management), both with the
+`write:dns` scope and limited to the zone. Both webhooks share one, and the NAS
+has its own.
 
 Hostup allows 300 requests per 5 minutes per key and blocks the key above
 that. external-dns is capped at 250 (`REQUEST_BUDGET`), which leaves the
@@ -78,6 +81,14 @@ before then:
    cert-manager's webhook reads the key at every challenge.
 4. Check external-dns and renew the certificate (below), then delete the
    old key.
+
+The key of the NAS was made on 2026-12-26. To replace it, run this in a root
+shell on the NAS and paste the new key, then test it as in
+[RUSTFS.md](RUSTFS.md#the-certificate):
+
+```sh
+read -rs k; print -r -- "$k" > /mnt/tank/scripts/hostup-api-key
+```
 
 ## Operations
 

@@ -32,7 +32,7 @@ hardened 2026-12-26, with RustFS 1.1.0 (chart 1.1.49).
 | --- | --- |
 | API | port 30292 on `172.16.60.10` (`horrea-10`), storage network only |
 | Console | port 30293 on `172.16.32.10` (`horrea`) |
-| Certificate | `Horrea_Cloudflare_Prod_v1`, for both names |
+| Certificate | `Horrea_Hostup_Prod`, for both names, see [The certificate](#the-certificate) |
 | `RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS` | `https://horrea.josefssonit.se:30293`; the default allows every website |
 | `RUSTFS_OBS_METRIC_ENDPOINT` | where it sends its metrics, see [Metrics](#metrics) |
 | `RUSTFS_OBS_LOG_STDOUT_ENABLED` | `true`; without it, sending metrics turns off the app's log |
@@ -182,11 +182,45 @@ Grafana.
 
 ### The certificate
 
-It expires on **2027-03-06**, and all three apps then lose access to RustFS.
-TrueNAS got it on 2026-12-06, judging by the name through Cloudflare. The DNS
-moved to Hostup days later (see [HOSTUP.md](HOSTUP.md)), so renewal probably
-fails. It is also not confirmed that the app picks up a renewed certificate
-without a restart. See [#1577](https://github.com/s0undy/home-ops/issues/1577).
+`Horrea_Hostup_Prod` is a Let's Encrypt certificate that TrueNAS renews by
+itself. The TrueNAS web UI uses it too.
+
+TrueNAS has no built-in support for Hostup, so the ACME DNS-Authenticator
+`Hostup` is of the type shell. It runs a script that creates and removes the
+challenge records:
+
+| Setting | Value |
+| --- | --- |
+| Script | `/mnt/tank/scripts/hostup-dns.py`, a copy of `scripts/truenas-acme/hostup-dns.py` |
+| User | `acme-dns`, used for nothing else |
+| API key | `/mnt/tank/scripts/hostup-api-key`, readable only by `acme-dns`, see [HOSTUP.md](HOSTUP.md#the-api-keys) |
+| Timeout and delay | 60 seconds each |
+| Renewal | 30 days before expiry, tried once a day |
+
+- **A renewal restarts RustFS:** TrueNAS redeploys the app with the new
+  certificate, so S3 is gone for a few seconds.
+- **TrueNAS does not notice when the script fails.** Let's Encrypt then reports
+  a missing TXT record. The reason is in the log, in a root shell on the NAS:
+
+  ```sh
+  journalctl -t hostup-dns
+  ```
+
+- **Keep no ACME certificates that cannot renew,** such as old or staging ones.
+  The first renewal that fails stops the run, and the certificates after it are
+  not renewed.
+- **The authenticator of a certificate cannot be changed.** Create a new
+  certificate from the CSR `Horrea_CSR` instead, and select it in
+  the app and under System › General Settings.
+- **Changes to the script** must be copied to the NAS by hand.
+
+To test the script, run this in a root shell on the NAS, look for the record
+with `dig`, and run it again with `unset`:
+
+```sh
+sudo -u acme-dns /mnt/tank/scripts/hostup-dns.py set josefssonit.se \
+  _acme-challenge.horrea.josefssonit.se test
+```
 
 ## Updating
 
@@ -314,6 +348,8 @@ latest snapshot by itself. Neither was part of the test.
   <https://docs.rustfs.com/en/operations/observability>, and the 1.1.0 source:
   `crates/iam/src/sys.rs`, `rustfs/src/admin/access_key_identity.rs`,
   `crates/obs/src/telemetry/otel.rs`
+- TrueNAS, the 27.0.1 middleware source: `plugins/acme_protocol_/`,
+  `plugins/crypto_/renew_certs.py` and `plugins/apps/cert_attachments.py`
 - VictoriaMetrics:
   <https://docs.victoriametrics.com/victoriametrics/integrations/opentelemetry/>
 - Kopiur: <https://kopiur.home-operations.com/maintenance/>
