@@ -34,5 +34,11 @@ spec:
         memory: 128Mi
       limits:
         memory: 2Gi
+  parameters:
+    epoch:
+      # Index files are only merged once their epoch closes, which is checked when
+      # maintenance runs: every 6h with up to 30m jitter, so 6h would often miss.
+      # Removing this does not restore Kopia's default of 24h.
+      minDuration: 5h
   scheduleDefaults:
     timezone: ${TZ}
