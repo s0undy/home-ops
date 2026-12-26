@@ -25,7 +25,7 @@ in general.
 
 ## The GPU node
 
-`jit-talos-04` is a small (8 GB / 4 vCPU) worker that owns the Intel iGPU. Passing a PCI device to
+`jit-talos-04` is a small (6 GB / 4 vCPU) worker that owns the Intel iGPU. Passing a PCI device to
 a Proxmox VM forces Proxmox to pin the VM's entire assigned RAM, so keeping the iGPU on a 16 GB
 control plane node reserved 16 GB on the host to serve one Jellyfin transcoder.
 

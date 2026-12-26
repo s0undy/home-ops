@@ -86,7 +86,7 @@ spec:
             image: *backendImage
             env:
               <<: *backendEnv
-              NUM_WORKERS: "2"
+              NUM_WORKERS: "1"
             envFrom: *backendEnvFrom
             probes:
               # /api/livez is dependency-free, while /api/readyz also fails
@@ -119,7 +119,7 @@ spec:
                   periodSeconds: 5
                   failureThreshold: 60
             securityContext: *securityContext
-            # Each gunicorn worker idles at ~500Mi and keeps its peak after
+            # Each gunicorn worker idles at ~400Mi and keeps its peak after
             # long-context chats (100k+ tokens); 2Gi was OOMKilled with two
             # concurrent chats
             resources:

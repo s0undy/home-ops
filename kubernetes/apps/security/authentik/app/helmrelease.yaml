@@ -47,6 +47,8 @@ spec:
         name: *app
         user: *app
         port: 5432
+      web:
+        workers: 1 # the default is 2, at about 120Mi each
     server:
       replicas: 1
       initContainers:
