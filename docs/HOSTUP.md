@@ -66,8 +66,7 @@ Hostup allows 300 requests per 5 minutes per key and blocks the key above
 that. external-dns is capped at 250 (`REQUEST_BUDGET`), which leaves the
 rest to DNS01 challenges.
 
-A key lives at most one year and its expiry cannot be changed, so replace it
-before then:
+The keys are set to never expire. To replace the one the webhooks share:
 
 1. Create the new key in Hostup.
 2. Put it under `api-key` in both Secrets:
@@ -82,9 +81,8 @@ before then:
 4. Check external-dns and renew the certificate (below), then delete the
    old key.
 
-The key of the NAS was made on 2026-12-26. To replace it, run this in a root
-shell on the NAS and paste the new key, then test it as in
-[RUSTFS.md](RUSTFS.md#the-certificate):
+To replace the key of the NAS, run this in a root shell there and paste the new
+key, then test it as in [RUSTFS.md](RUSTFS.md#the-certificate):
 
 ```sh
 read -rs k; print -r -- "$k" > /mnt/tank/scripts/hostup-api-key
