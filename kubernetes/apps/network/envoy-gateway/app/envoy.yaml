@@ -199,3 +199,33 @@ spec:
           requestRedirect:
             scheme: https
             statusCode: 301
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: misdirected
+spec:
+  directResponse:
+    statusCode: 421
+---
+# Browsers reuse a connection for any name that the wildcard certificate covers
+# on the same address, so names served by the VPS itself (mail, hub, www) also
+# arrive here. 421 makes them retry on a new connection; a 404 is final.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: misdirected
+  annotations:
+    external-dns.kubernetes.io/controller: none
+spec:
+  parentRefs:
+    - name: envoy-external
+      namespace: network
+      sectionName: https
+  rules:
+    - filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: misdirected
