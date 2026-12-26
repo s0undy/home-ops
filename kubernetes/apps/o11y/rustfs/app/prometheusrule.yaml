@@ -1,0 +1,24 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: rustfs
+spec:
+  groups:
+    - name: rustfs
+      rules:
+        - alert: RustfsDown
+          expr: probe_success{job="rustfs-probe"} == 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: RustFS on {{ $labels.instance }} does not accept TLS connections, so backups are failing.
+
+        - alert: RustfsCertificateExpiring
+          expr: probe_ssl_earliest_cert_expiry{job="rustfs-probe"} - time() < 14 * 86400
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: The certificate on {{ $labels.instance }} expires in {{ $value | humanizeDuration }} and has not been renewed.

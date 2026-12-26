@@ -1,0 +1,27 @@
+---
+# The S3 API over the storage network, and the certificate it serves.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: rustfs-probe
+spec:
+  metricsPath: /probe
+  params:
+    module: ["tcp_tls"]
+  scrapeInterval: 1m
+  scrapeTimeout: 15s
+  staticConfigs:
+    - targets:
+        - horrea-10.josefssonit.se:30292
+  # The exporter is a proxy: the target goes in as the ?target= parameter and the
+  # request is sent to the exporter Service instead.
+  relabelings:
+    # VictoriaMetrics' converter drops jobName, so `job` is set here instead.
+    - targetLabel: job
+      replacement: rustfs-probe
+    - sourceLabels: ["__address__"]
+      targetLabel: __param_target
+    - sourceLabels: ["__param_target"]
+      targetLabel: instance
+    - targetLabel: __address__
+      replacement: blackbox-exporter.o11y.svc.cluster.local:9115

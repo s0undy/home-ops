@@ -4,4 +4,5 @@ kind: Kustomization
 resources:
   - ./cluster.yaml
   - ./objectstore.yaml
+  - ./prometheusrule.yaml
   - ./scheduledbackup.yaml

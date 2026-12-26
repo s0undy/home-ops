@@ -14,6 +14,7 @@ resources:
   - ./kube-prometheus-stack/ks.yaml
   - ./prometheus-operator-crds/ks.yaml
   - ./pve-exporter/ks.yaml
+  - ./rustfs/ks.yaml
   - ./snmp-exporter/ks.yaml
   - ./stalwart/ks.yaml
   - ./umami/ks.yaml
