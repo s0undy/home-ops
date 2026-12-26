@@ -10,7 +10,7 @@ standalone VictoriaLogs charts.
 | 1 | VictoriaMetrics next to Prometheus | Live since 2026-12-24 |
 | 2 | Grafana, Kromgo and Homepage read from it | Done |
 | 4 | Logs move into the same release | Done |
-| 3 | Remove kube-prometheus-stack | **To do** from 2027-01-07 |
+| 3 | Remove kube-prometheus-stack | [#1595](https://github.com/s0undy/home-ops/issues/1595) |
 
 Deploy the stages one at a time, in the order of the table, and run the checks
 of each before the next.
@@ -40,8 +40,8 @@ VLAgent ──▶ VLSingle ◀── Grafana
   up.
 - The chart's sync job downloads dashboards, and from stage 3 rules, from the
   upstream `main`/`master` branches. They can change without a Renovate PR.
-- Alertmanager has only the default `blackhole` receiver. Adding real ones is a
-  separate task.
+- Alertmanager has only the default `blackhole` receiver, see
+  [#1386](https://github.com/s0undy/home-ops/issues/1386).
 
 | Service in `o11y` | Port | URL |
 | --- | --- | --- |
@@ -95,8 +95,6 @@ kubectl -n o11y get vmsingle,vmagent,vmalert,vmalertmanager
 - This returns nothing. Skip the first 10 minutes after a start, when vmalert
   logs a few errors until VMSingle is ready:
   `sum(increase({__name__=~"vmalert_(alerting|recording)_rules_errors_total"}[10m])) > 0`
-- After a week, check how full the `vmsingle-victoria-metrics` volume is.
-  Prometheus needed 32 GB for 30 days. Grow the claim if 90 days will not fit.
 
 ## Stage 2: consumers
 
@@ -123,132 +121,3 @@ To roll back, revert the change.
 
 Check in Grafana that logs from before the change are still there, and that new
 ones arrive from all four nodes, `jit-talos-04` included.
-
-## Stage 3: remove kube-prometheus-stack
-
-**Do this from 2027-01-07**, 14 days after stage 1, in one pull request. VictoriaMetrics
-then has 14 days of history. The older 16 days in Prometheus are dropped, not
-imported.
-
-### Before
-
-- [ ] The checks of stages 1, 2 and 4 pass.
-- [ ] Save the output of `count by (job) (up)` to compare with afterwards.
-
-### Change
-
-- [ ] Delete `kubernetes/apps/o11y/kube-prometheus-stack/` and its line in
-  `kubernetes/apps/o11y/kustomization.yaml`.
-- [ ] In `kubernetes/apps/o11y/victoria-metrics/app/helmrelease.yaml`, remove
-  `defaultDashboards.sources` and everything that is set to `enabled: false`,
-  except `grafana`. Then add the values below.
-- [ ] Do not carry over the old `fullnameOverride`s for node-exporter and
-  kube-state-metrics. With the same names, uninstalling the old release could
-  delete the new exporters.
-- [ ] In `bootstrap/helmfile.d/00-crds.yaml`, replace `kube-prometheus-stack`
-  with `oci://ghcr.io/prometheus-community/charts/prometheus-operator-crds`, at
-  the version in `prometheus-operator-crds/app/ocirepository.yaml`.
-- [ ] Replace the remaining mentions in `AGENTS.md`,
-  `docs/PROXMOX-MONITORING.md`, `docs/TRUENAS-MONITORING.md` and the comment in
-  Homepage's `services.yaml`. Find them with
-  `rg -i 'kube-prometheus-stack|prometheus\.\$'`.
-
-```yaml
-external:
-  grafana:
-    host: https://grafana.${SECRET_DOMAIN}
-    datasource: prometheus
-alertmanager: # merge with the existing block
-  route:
-    enabled: true
-    annotations:
-      # Defined statically in homepage's services.yaml instead, because the
-      # prometheusmetric widget needs a nested metrics array.
-      gethomepage.dev/enabled: "false"
-    hostnames:
-      - alertmanager.${SECRET_DOMAIN}
-    parentRefs:
-      - name: envoy-internal
-        namespace: network
-        sectionName: https
-kubeControllerManager:
-  vmScrape:
-    spec:
-      endpoints:
-        - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
-          port: http-metrics
-          scheme: https
-          tlsConfig:
-            insecureSkipVerify: true
-kubeScheduler:
-  vmScrape:
-    spec:
-      endpoints:
-        - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
-          port: http-metrics
-          scheme: https
-          tlsConfig:
-            insecureSkipVerify: true
-kubeEtcd:
-  service:
-    port: 2381
-    targetPort: 2381
-    selector:
-      component: kube-apiserver # etcd runs on control plane nodes
-  vmScrape:
-    spec:
-      endpoints:
-        - port: http-metrics
-          scheme: http
-kube-state-metrics: # peaked at 151 MiB in the old stack
-  resources:
-    requests:
-      cpu: 10m
-      memory: 160Mi
-    limits:
-      memory: 512Mi
-prometheus-node-exporter: # peaked at 35 MiB in the old stack
-  resources:
-    requests:
-      cpu: 10m
-      memory: 48Mi
-    limits:
-      memory: 128Mi
-kubelet:
-  vmScrape:
-    spec:
-      # Replaces the chart's list, which copies every node label onto each series
-      relabelConfigs:
-        - sourceLabels: [__metrics_path__]
-          targetLabel: metrics_path
-        - targetLabel: job
-          replacement: kubelet
-```
-
-These values were rendered with chart 0.101.0 and pass its CRD schemas. Render
-them again if the chart has moved on.
-
-The new node-exporter pods stay `Pending` until the old ones release port 9100,
-so expect a short gap in node metrics.
-
-### After
-
-- [ ] The CRDs are still there: `kubectl get crd | rg monitoring.coreos.com`
-  lists 10.
-- [ ] `count by (job) (up)` matches the saved list, apart from the
-  `kube-prometheus-stack-*` jobs, which go away, and `coredns`, which the new
-  chart calls `core-dns`.
-- [ ] `cluster:node_cpu:ratio_rate5m` returns a value. The CPU badge uses it.
-- [ ] The query for rule errors from stage 1 returns nothing.
-
-Then clean up what the uninstall leaves behind. **This deletes the old metrics
-for good:**
-
-```sh
-kubectl -n o11y delete pvc \
-  prometheus-kube-prometheus-stack-db-prometheus-kube-prometheus-stack-0 \
-  alertmanager-kube-prometheus-stack-db-alertmanager-kube-prometheus-stack-0
-kubectl -n kube-system delete service kube-prometheus-stack-kubelet
-```
-
-Finally, set the status at the top of this page and remove this stage.

@@ -16,7 +16,12 @@ Forgejo ───────┘         storage network, 172.16.60.10
 | `kopiur` | Kopiur | hourly PVC backups of the apps that use `kopiur/backup` |
 | `forgejo` | Forgejo | packages and container images, **no other copy** |
 
-**Losing the NAS loses all of this**, see [To do](#to-do).
+**Losing the NAS loses all of this**, see
+[#1581](https://github.com/s0undy/home-ops/issues/1581).
+
+> [!WARNING]
+> Never use age-based expiry on these buckets: they hold old objects that are
+> still in use.
 
 ## Setup
 
@@ -144,7 +149,7 @@ It expires on **2027-03-06**, and all three apps then lose access to RustFS.
 TrueNAS got it on 2026-12-06, judging by the name through Cloudflare. The DNS
 moved to Hostup days later (see [HOSTUP.md](HOSTUP.md)), so renewal probably
 fails. It is also not confirmed that the app picks up a renewed certificate
-without a restart.
+without a restart. See [#1577](https://github.com/s0undy/home-ops/issues/1577).
 
 ## Updating
 
@@ -261,24 +266,6 @@ Delete the pod, the `Restore` and the PVC afterwards.
 `just kopiur restore <app> <snapshot>` stops the app, **overwrites its volume**
 and starts it again. A new PVC, as in a rebuilt cluster, is filled from the
 latest snapshot by itself. Neither was part of the test.
-
-## To do
-
-Most important first.
-
-- [ ] **Off-site copy.** No provider is chosen yet.
-- [ ] **Certificate renewal.** Make it work with Hostup before March, see
-  [The certificate](#the-certificate).
-- [ ] **Release notifications.** Watch the RustFS repo on GitHub for releases
-  and security alerts.
-- [ ] **Automatic cleanup.** Test a one-day expiry rule on a scratch bucket
-  before relying on lifecycle rules. The scanner that runs them kept failing on
-  `kopiur` on 2026-12-26 ("scanner directory changed during traversal").
-  **Never use age-based expiry on `cnpg`, `kopiur` or `forgejo`**: they hold old
-  objects that are still in use.
-- [ ] **Mail backups.** They get a bucket here and a user that can only upload,
-  see [MAIL-BACKUP-PLAN.md](MAIL-BACKUP-PLAN.md). The VPS can then reach the
-  API, so security fixes matter more.
 
 ## Sources
 

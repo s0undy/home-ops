@@ -112,9 +112,3 @@ before then:
 - **SERVFAIL from a resolver:** 1.1.1.1 failed some lookups on 2026-12-09,
   the day after the switch, with `RRSIGs Missing` while Hostup's servers
   answered correctly. It cleared by itself.
-
-## Left over from the migration
-
-- [ ] Revoke the Cloudflare API token; nothing uses it any more.
-- [ ] Delete the Cloudflare zone once cert-manager has renewed the
-      certificate by itself.
