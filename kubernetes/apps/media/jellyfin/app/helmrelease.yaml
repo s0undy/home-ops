@@ -42,7 +42,7 @@ spec:
                 memory: 2560Mi
               limits:
                 gpu.intel.com/i915: 1
-                memory: 6Gi
+                memory: 4Gi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -101,7 +101,9 @@ spec:
       tmpfs:
         type: emptyDir
         medium: Memory
-        sizeLimit: 4Gi
+        # Counts towards the memory limit. Jellyfin itself stays under 400Mi, but
+        # transcodes have needed up to 2.7Gi here.
+        sizeLimit: 3Gi
         advancedMounts:
           jellyfin:
             app:

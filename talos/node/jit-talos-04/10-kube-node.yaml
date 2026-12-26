@@ -1,7 +1,7 @@
 ---
 apiVersion: v1alpha1
 kind: KubeNodeConfig
-# Dedicates this node to GPU workloads. It is deliberately small (8 GB), so ordinary
+# Dedicates this node to GPU workloads. It is deliberately small (6 GB), so ordinary
 # pods must not land here just because the scheduler has room. Everything that has to
 # run here carries a matching toleration: Jellyfin, the ceph-csi node plugins, the
 # Intel GPU device plugin, the node-feature-discovery worker and the log collector.
