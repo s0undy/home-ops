@@ -276,8 +276,9 @@ Most important first.
   `kopiur` on 2026-12-26 ("scanner directory changed during traversal").
   **Never use age-based expiry on `cnpg`, `kopiur` or `forgejo`**: they hold old
   objects that are still in use.
-- [ ] **Mail backups.** They get a RustFS instance of their own, so that a
-  hacked VPS cannot reach these buckets.
+- [ ] **Mail backups.** They get a bucket here and a user that can only upload,
+  see [MAIL-BACKUP-PLAN.md](MAIL-BACKUP-PLAN.md). The VPS can then reach the
+  API, so security fixes matter more.
 
 ## Sources
 
