@@ -4,3 +4,11 @@ kind: Kustomization
 resources:
   - ./scrapeconfig.yaml
   - ./prometheusrule.yaml
+  - ./grafanadashboard.yaml
+configMapGenerator:
+  - name: rustfs-dashboards
+    files:
+      - ./config/rustfs-dashboard.json
+generatorOptions:
+  # The GrafanaDashboard CR references this by a fixed name.
+  disableNameSuffixHash: true

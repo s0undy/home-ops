@@ -22,3 +22,40 @@ spec:
             severity: critical
           annotations:
             summary: The certificate on {{ $labels.instance }} expires in {{ $value | humanizeDuration }} and has not been renewed.
+
+        # It accepts connections, so RustfsDown stays quiet, but cannot serve requests.
+        - alert: RustfsNotReady
+          expr: max(rustfs_runtime_readiness_ready{job="rustfs"}) == 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: RustFS is running but reports that it cannot serve requests.
+
+        # RustFS pushes its metrics, so there is no `up` to alert on. Without them the
+        # other alerts here cannot fire. Quiet while RustfsDown covers it.
+        - alert: RustfsMetricsMissing
+          expr: |
+            absent(rustfs_runtime_readiness_ready{job="rustfs"})
+              and on () (probe_success{job="rustfs-probe"} == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: RustFS is up but has stopped sending metrics to VictoriaMetrics.
+
+        - alert: RustfsDriveOffline
+          expr: max(rustfs_cluster_health_drives_offline_count{job="rustfs"}) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: RustFS cannot use its data directory on the NAS.
+
+        # Includes timeouts.
+        - alert: RustfsDriveErrors
+          expr: sum(increase(rustfs_system_drive_availability_errors_total{job="rustfs"}[15m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: RustFS got {{ printf "%.0f" $value }} I/O errors or timeouts from its data directory in the last 15 minutes.

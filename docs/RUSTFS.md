@@ -34,6 +34,8 @@ hardened 2026-12-26, with RustFS 1.1.0 (chart 1.1.49).
 | Console | port 30293 on `172.16.32.10` (`horrea`) |
 | Certificate | `Horrea_Cloudflare_Prod_v1`, for both names |
 | `RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS` | `https://horrea.josefssonit.se:30293`; the default allows every website |
+| `RUSTFS_OBS_METRIC_ENDPOINT` | where it sends its metrics, see [Metrics](#metrics) |
+| `RUSTFS_OBS_LOG_STDOUT_ENABLED` | `true`; without it, sending metrics turns off the app's log |
 | Data | `/mnt/tank/RustFS`, one disk, not shared over SMB or NFS |
 | Snapshots | `tank/RustFS` daily at 00:00, kept 14 days |
 
@@ -130,18 +132,53 @@ setting does not restore the default.
 
 `kubectl get clusterrepository horrea -o wide` shows the number of files.
 
+## Metrics
+
+RustFS has no endpoint to scrape. It pushes its metrics to VictoriaMetrics over
+OTLP every 30 seconds, with `RUSTFS_OBS_METRIC_ENDPOINT` set to:
+
+```text
+https://vmetrics.josefssonit.se/opentelemetry/v1/metrics?extra_label=job=rustfs&extra_label=instance=horrea
+```
+
+The dashboard is TrueNAS › RustFS in Grafana.
+
+- **Do not use `RUSTFS_OBS_ENDPOINT`:** it also sends logs and traces, which
+  VictoriaMetrics does not accept.
+- **The alerts and the dashboard match on `job="rustfs"`,** which only exists
+  because of the `extra_label` in the URL.
+- **If `vmetrics` gets a login,** RustFS needs it too. It can send a header with
+  `RUSTFS_OBS_ENDPOINT_METRICS_HEADERS`, as `Authorization=Bearer%20<token>`.
+- **Bucket sizes can be old or missing:** they need a complete scan, and the
+  scanner can fail on `kopiur`, which changes all the time. The dashboard shows
+  their age, and the total size on disk, which does not depend on the scanner.
+- **Empty panels are normal:** a counter appears when its event first happens,
+  and starts over when RustFS restarts.
+
+If metrics are missing, look for `OTLP export` in the app's log in TrueNAS, and
+run this in its shell, which should print `OK`:
+
+```sh
+curl https://vmetrics.josefssonit.se/health
+```
+
 ## Alerts
 
 | Alert | Fires when |
 | --- | --- |
 | `RustfsDown` | the API has not accepted TLS connections for 10 minutes |
 | `RustfsCertificateExpiring` | the certificate it serves has less than 14 days left |
+| `RustfsNotReady` | RustFS runs but has reported for 10 minutes that it cannot serve requests |
+| `RustfsMetricsMissing` | the API answers but no metrics have arrived for 15 minutes |
+| `RustfsDriveOffline` | RustFS has not been able to use its data directory for 5 minutes |
+| `RustfsDriveErrors` | the data directory gave I/O errors or timeouts in the last 15 minutes |
 | `PostgresWalArchivingFailing` | more than 2 WAL files have waited for 15 minutes |
 | `PostgresBackupStale` | the last base backup is older than 26 hours |
 
 They are in `kubernetes/apps/o11y/rustfs/` and
 `kubernetes/apps/databases/cloudnative-pg/cluster/prometheusrule.yaml`. Kopiur's
-chart has its own.
+chart has its own. Alertmanager has no receivers yet, so they only show in
+Grafana.
 
 ### The certificate
 
@@ -273,9 +310,12 @@ latest snapshot by itself. Neither was part of the test.
   <https://docs.rustfs.com/en/installation/requirement/checklists/security-checklists>,
   <https://docs.rustfs.com/en/operations/credentials>,
   <https://docs.rustfs.com/en/reference/environment-variables>,
-  <https://docs.rustfs.com/en/administration/data/lifecycle-management>, and the
-  1.1.0 source: `crates/iam/src/sys.rs`,
-  `rustfs/src/admin/access_key_identity.rs`
+  <https://docs.rustfs.com/en/administration/data/lifecycle-management>,
+  <https://docs.rustfs.com/en/operations/observability>, and the 1.1.0 source:
+  `crates/iam/src/sys.rs`, `rustfs/src/admin/access_key_identity.rs`,
+  `crates/obs/src/telemetry/otel.rs`
+- VictoriaMetrics:
+  <https://docs.victoriametrics.com/victoriametrics/integrations/opentelemetry/>
 - Kopiur: <https://kopiur.home-operations.com/maintenance/>
 - Kopia, the v0.23.1 source: `internal/epoch/`
 - CloudNativePG: `docs/src/recovery.md` in v1.31.0, and `usage.md` of
