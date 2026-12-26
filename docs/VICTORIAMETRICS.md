@@ -34,6 +34,9 @@ VLAgent ──▶ VLSingle ◀── Grafana
   them and removes the copy when the original is deleted.
 - The converter drops `jobName` from a `ScrapeConfig`. Set `job` with a
   relabeling instead, or alerts that match on it silently stop working.
+- RustFS on the NAS pushes its metrics to `vmetrics.${SECRET_DOMAIN}` instead of
+  being scraped, see [RUSTFS.md](RUSTFS.md#metrics). A login on that hostname
+  would stop them.
 - VMAgent accepts scrapes up to 32 MiB. The API server returns about 15.6 MB,
   close to the 16 MiB default.
 - Metrics and logs are kept for 90 days, on 50Gi each. Metrics are not backed

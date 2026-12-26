@@ -1,0 +1,18 @@
+---
+# Our own rather than grafana.com 25751, which is in Chinese and made for clusters
+# with several nodes.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: rustfs
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folder: TrueNAS
+  datasources:
+    - inputName: DS_PROMETHEUS
+      datasourceName: prometheus
+  configMapRef:
+    name: rustfs-dashboards
+    key: rustfs-dashboard.json
