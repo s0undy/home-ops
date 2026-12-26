@@ -17,6 +17,14 @@
 				"--",
 				"scripts/mcp-grafana.sh"
 			]
+		},
+		"truenas": {
+			"command": "mise",
+			"args": [
+				"exec",
+				"--",
+				"truenas-mcp"
+			]
 		}
 	}
 }
