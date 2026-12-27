@@ -5,6 +5,10 @@ services:
     container_name: stalwart
     init: true
     restart: unless-stopped
+    depends_on: [unbound]
+    # Blocklists refuse queries from public resolvers, so Unbound comes first.
+    # Docker asks 1.1.1.1 only when Unbound does not answer.
+    dns: [10.250.0.53, 1.1.1.1]
     # The binary carries a file capability, which needs it in the bounding set.
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
@@ -31,6 +35,39 @@ services:
         max-size: 10m
         max-file: "3"
         tag: stalwart
+
+  # Recursive resolver for Stalwart; not published.
+  unbound:
+    image: klutchell/unbound:1.26.3@sha256:327a63933b64ec218b1e5908904ea84ba49995a04fff3b867f7c17e6bc754856
+    container_name: unbound
+    restart: unless-stopped
+    # Binds port 53 as root, then drops to the unbound user.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE, SETGID, SETUID]
+    security_opt: [no-new-privileges:true]
+    # `dns` above takes only addresses. High in the subnet (caddy/compose.yaml),
+    # because Docker hands out the others from the bottom.
+    networks:
+      default:
+        ipv4_address: 10.250.0.53
+    # Answered locally, so an outage upstream does not make it unhealthy.
+    healthcheck:
+      test: [CMD, drill-hc, "@127.0.0.1", localhost]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    # The image caps its caches at 192 MiB.
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        tag: unbound
 
 volumes:
   etc:

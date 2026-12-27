@@ -19,12 +19,16 @@ you ──SSH tunnel──▶ 127.0.0.1:8080 ───▶ stalwart:8080 (setup, 
 - **Only the `https` listener trusts PROXY headers.** Trusting the `edge`
   subnets for all listeners would drop direct connections from them.
 - **No POP3, ManageSieve or 587.** Clients submit on 465.
+- **Stalwart resolves names through its own Unbound.** Blocklists such as
+  Spamhaus refuse queries from public resolvers. If Unbound is down, Docker
+  falls back to 1.1.1.1 after a few seconds: mail still flows, but the
+  blocklists do not count.
 
 ## Files
 
 | Path | Purpose |
 | --- | --- |
-| `vps/stalwart/compose.yaml` | the server, its volumes and published ports |
+| `vps/stalwart/compose.yaml` | the server, its volumes and published ports, and Unbound |
 | `vps/stalwart/.doco-cd.yml` | deploy after caddy, which owns the `edge` network |
 | `vps/caddy/Caddyfile` | the `@mail` route: the five names below |
 | `kubernetes/apps/o11y/stalwart/` | scraping, alerts and dashboard, see [Metrics](#metrics) |
@@ -212,6 +216,17 @@ s = smtplib.SMTP("eur.olc.protection.outlook.com", 25, timeout=20,
 s.ehlo("mail.josefssonit.se"); s.starttls(); s.ehlo("mail.josefssonit.se")
 print(s.mail("postmaster@josefssonit.se")); s.quit()
 PY
+```
+
+### Blocklists do not answer
+
+`X-Spam-Result` in a message's source lists the rules that matched.
+`…_BLOCKED` or `…_OPENRESOLVER` there means that a blocklist refused the
+query. Test on the VPS; `127.0.0.2` is right, `127.255.255.254` means that the
+query went through a public resolver:
+
+```sh
+docker exec unbound drill @127.0.0.1 2.0.0.127.zen.spamhaus.org
 ```
 
 ### Changing the IPv4 address
