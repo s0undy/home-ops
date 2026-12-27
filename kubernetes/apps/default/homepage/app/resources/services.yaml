@@ -3,7 +3,7 @@
 # duplicating it, so these sit alongside the annotation-discovered services.
 
 - Observability:
-    # Discovery is off for this one (see kube-prometheus-stack); the prometheusmetric
+    # Discovery is off for this one (see victoria-metrics); the prometheusmetric
     # widget needs a nested metrics array, which flat annotations cannot express.
     - Alertmanager:
         href: https://alertmanager.${SECRET_DOMAIN}
