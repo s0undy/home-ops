@@ -54,7 +54,7 @@ spec:
           storageClassName: ceph-rbd
           resources:
             requests:
-              storage: 50Gi
+              storage: 75Gi
         useStrictSecurity: true
     vmagent:
       spec:
@@ -73,6 +73,18 @@ spec:
       spec:
         useStrictSecurity: true
     alertmanager:
+      route:
+        enabled: true
+        annotations:
+          # Defined statically in homepage's services.yaml instead, because the
+          # prometheusmetric widget needs a nested metrics array.
+          gethomepage.dev/enabled: "false"
+        hostnames:
+          - alertmanager.${SECRET_DOMAIN}
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
       spec:
         externalURL: https://alertmanager.${SECRET_DOMAIN}
         image:
@@ -177,30 +189,112 @@ spec:
         spec:
           folder: o11y
       sources:
-        # kube-prometheus-stack still installs these, under the same UIDs. Remove
-        # this together with it (stage 3 in docs/VICTORIAMETRICS.md).
-        kube-prometheus:
+        # grafana-operator/instance already installs it, under the same UID
+        node-exporter-full:
           enabled: false
     grafana:
       enabled: false
-    # Everything below stays off while kube-prometheus-stack runs: the operator
-    # already converts its monitors and rules, and a second node-exporter cannot
-    # bind port 9100. See stage 3 in docs/VICTORIAMETRICS.md.
-    defaultRules:
-      enabled: false
-    coreDns:
-      enabled: false
+    external:
+      grafana:
+        host: https://grafana.${SECRET_DOMAIN}
+        datasource: prometheus
     kubeApiServer:
-      enabled: false
+      vmScrape:
+        spec:
+          endpoints:
+            - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+              port: https
+              scheme: https
+              tlsConfig:
+                caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+                serverName: kubernetes
+              metricRelabelConfigs:
+                # A third of all series. Only the two p99 latency panels of the API
+                # Server dashboard use them. The _sum and _count series stay.
+                - action: drop
+                  regex: "(\
+                    apiserver_request_body_size_bytes|\
+                    apiserver_request_duration_seconds|\
+                    apiserver_response_sizes|\
+                    apiserver_storage_list_duration_seconds|\
+                    apiserver_watch_cache_initialization_duration_seconds|\
+                    apiserver_watch_cache_read_wait_seconds|\
+                    apiserver_watch_events_dispatch_duration_seconds|\
+                    apiserver_watch_events_sizes|\
+                    apiserver_watch_list_duration_seconds|\
+                    etcd_request_duration_seconds\
+                    )_bucket"
+                  sourceLabels:
+                    - __name__
+                # Fewer buckets for the one histogram that is used
+                - action: drop
+                  regex: apiserver_request_sli_duration_seconds_bucket;(0\.15|0\.2|0\.3|0\.35|0\.4|0\.45|0\.6|0\.7|0\.8|0\.9|1\.25|1\.5|1\.75|2|3|3\.5|4|4\.5|6|7|8|9|15|20|40|45|50)(\.0)?
+                  sourceLabels:
+                    - __name__
+                    - le
     kubeControllerManager:
-      enabled: false
-    kubeEtcd:
-      enabled: false
+      vmScrape:
+        spec:
+          endpoints:
+            - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+              port: http-metrics
+              scheme: https
+              tlsConfig:
+                insecureSkipVerify: true
     kubeScheduler:
-      enabled: false
+      vmScrape:
+        spec:
+          endpoints:
+            - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+              port: http-metrics
+              scheme: https
+              tlsConfig:
+                insecureSkipVerify: true
+    kubeEtcd:
+      service:
+        port: 2381
+        targetPort: 2381
+        selector:
+          component: kube-apiserver # etcd runs on control plane nodes
+      vmScrape:
+        spec:
+          endpoints:
+            - port: http-metrics
+              scheme: http
+    kube-state-metrics: # peaked at 151 MiB in the old stack
+      resources:
+        requests:
+          cpu: 10m
+          memory: 160Mi
+        limits:
+          memory: 512Mi
+    prometheus-node-exporter: # peaked at 35 MiB in the old stack
+      resources:
+        requests:
+          cpu: 10m
+          memory: 48Mi
+        limits:
+          memory: 128Mi
     kubelet:
-      enabled: false
-    kube-state-metrics:
-      enabled: false
-    prometheus-node-exporter:
-      enabled: false
+      vmScrapes:
+        cadvisor:
+          spec:
+            # Replaces the chart's list, which keeps twice as many series
+            metricRelabelConfigs:
+              # Cgroups outside pods. Without `id` they would overwrite each other.
+              - action: drop
+                regex: .+;
+                sourceLabels: [id, pod]
+              - action: drop
+                regex: container_network_.*;(cali|cilium|cni|lxc|nodelocaldns|tunl).*
+                sourceLabels: [__name__, interface]
+              - action: labeldrop
+                regex: uid|id|name
+      vmScrape:
+        spec:
+          # Replaces the chart's list, which copies every node label onto each series
+          relabelConfigs:
+            - sourceLabels: [__metrics_path__]
+              targetLabel: metrics_path
+            - targetLabel: job
+              replacement: kubelet

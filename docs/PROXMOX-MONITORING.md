@@ -18,7 +18,7 @@ and are installed by hand, once per host.
 
 ## 🔍 What this covers
 
-The in-cluster `node-exporter` (part of kube-prometheus-stack) monitors the **Talos VMs** at
+The in-cluster `node-exporter` (part of victoria-metrics) monitors the **Talos VMs** at
 `10.0.100.11-13`. It knows nothing about the hardware underneath them. This adds a second
 node_exporter on the **physical hosts** at `172.16.24.11-13`, scraped as job `proxmox-node`.
 
@@ -95,7 +95,7 @@ kubectl run -n o11y netcheck --rm -it --restart=Never --image=docker.io/alpine/c
     http://172.16.24.$i:9100/metrics; done'
 ```
 
-Three `200`s. Then in Prometheus (`https://prometheus.${SECRET_DOMAIN}` → Status → Targets) the
+Three `200`s. Then on `https://vmetrics.${SECRET_DOMAIN}/targets` the
 `proxmox-node` job should show three UP targets, and these should each return three or more
 series:
 
@@ -151,7 +151,7 @@ systemctl status prometheus-node-exporter-smartmon.service
 **No `nvme_*` series.** Same check against `prometheus-node-exporter-nvme.service`. It needs
 `/usr/sbin/nvme` present, i.e. the `nvme-cli` package.
 
-**Targets DOWN in Prometheus but `curl localhost:9100` works on the host.** Either the PVE
+**Targets DOWN in VictoriaMetrics but `curl localhost:9100` works on the host.** Either the PVE
 firewall is filtering 9100, or `--web.listen-address` was narrowed to an address the cluster
 cannot reach. Port 8006 is already reachable from pods (the `proxmox` job scrapes the PVE API),
 so routing between the cluster and `172.16.24.0/24` is not the problem.

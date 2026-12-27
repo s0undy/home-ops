@@ -21,10 +21,10 @@ releases:
     chart: oci://mirror.gcr.io/envoyproxy/gateway-helm
     version: v1.10.1
 
-  - name: kube-prometheus-stack
+  - name: prometheus-operator-crds
     namespace: o11y
-    chart: oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack
-    version: 96.9.1
+    chart: oci://ghcr.io/prometheus-community/charts/prometheus-operator-crds
+    version: 34.0.0
 
   - name: grafana-operator
     namespace: o11y

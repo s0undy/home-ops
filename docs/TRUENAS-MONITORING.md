@@ -40,7 +40,7 @@ needs re-applying after a TrueNAS update.
 ## 📊 What this covers
 
 `snmp-exporter` runs in-cluster as a scrape proxy — the NAS goes in as the `?target=` parameter,
-exactly like `pve-exporter` does for Proxmox. Prometheus scrapes it as job `truenas`.
+exactly like `pve-exporter` does for Proxmox. VMAgent scrapes it as job `truenas`.
 
 | Source | Metrics |
 | --- | --- |
@@ -92,7 +92,7 @@ kubectl run -n o11y snmpcheck --rm -it --restart=Never \
 
 Expect a block of metrics. A `500` means the walk failed — see Troubleshooting.
 
-Then in Prometheus (`https://prometheus.${SECRET_DOMAIN}` → Status → Targets) the `truenas` job
+Then on `https://vmetrics.${SECRET_DOMAIN}/targets` the `truenas` job
 should show one UP target, and each of these should return series:
 
 ```promql

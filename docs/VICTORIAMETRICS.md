@@ -2,7 +2,7 @@
 
 Metrics, alerting and logs run on one
 [victoria-metrics-k8s-stack](https://docs.victoriametrics.com/helm/victoria-metrics-k8s-stack/)
-release in `o11y`, which replaces kube-prometheus-stack and the two
+release in `o11y`, which replaced kube-prometheus-stack and the two
 standalone VictoriaLogs charts.
 
 | Stage | What | Status |
@@ -10,7 +10,7 @@ standalone VictoriaLogs charts.
 | 1 | VictoriaMetrics next to Prometheus | Live since 2026-12-24 |
 | 2 | Grafana, Kromgo and Homepage read from it | Done |
 | 4 | Logs move into the same release | Done |
-| 3 | Remove kube-prometheus-stack | [#1595](https://github.com/s0undy/home-ops/issues/1595) |
+| 3 | Remove kube-prometheus-stack | Done |
 
 Deploy the stages one at a time, in the order of the table, and run the checks
 of each before the next.
@@ -39,10 +39,10 @@ VLAgent ──▶ VLSingle ◀── Grafana
   would stop them.
 - VMAgent accepts scrapes up to 32 MiB. The API server returns about 15.6 MB,
   close to the 16 MiB default.
-- Metrics and logs are kept for 90 days, on 50Gi each. Metrics are not backed
-  up.
-- The chart's sync job downloads dashboards, and from stage 3 rules, from the
-  upstream `main`/`master` branches. They can change without a Renovate PR.
+- Metrics and logs are kept for 90 days, metrics on 75Gi and logs on 50Gi.
+  Metrics start on 2026-12-24 and are not backed up.
+- The chart's sync job downloads dashboards and rules from the upstream
+  `main`/`master` branches. They can change without a Renovate PR.
 - Alertmanager has only the default `blackhole` receiver, see
   [#1386](https://github.com/s0undy/home-ops/issues/1386).
 
@@ -50,7 +50,7 @@ VLAgent ──▶ VLSingle ◀── Grafana
 | --- | --- | --- |
 | `vmsingle-victoria-metrics` | 8428 | `vmetrics.${SECRET_DOMAIN}` |
 | `vlsingle-victoria-metrics` | 9428 | `vlogs.${SECRET_DOMAIN}` |
-| `vmalertmanager-victoria-metrics` | 9093 | from stage 3 |
+| `vmalertmanager-victoria-metrics` | 9093 | `alertmanager.${SECRET_DOMAIN}` |
 | `vmalert-victoria-metrics` | 8080 | proxied by VMSingle |
 
 ## Signing in to VictoriaLogs
@@ -103,9 +103,6 @@ kubectl -n o11y get vmsingle,vmagent,vmalert,vmalertmanager
 
 - Grafana's `prometheus` and `alertmanager` datasources keep their names. The
   first gets the UID `VictoriaMetrics`, which the chart's dashboards expect.
-- Until stage 3, `alertmanager.${SECRET_DOMAIN}` is still the old Alertmanager,
-  while Grafana and the counts on Homepage use the new one. Silence alerts from
-  Grafana.
 
 Check the dashboards, the README badges and the Alertmanager tile on Homepage.
 To roll back, revert the change.
@@ -119,8 +116,37 @@ To roll back, revert the change.
 - The VLSingle pod waits until the old one has released the volume. Logs written
   in the meantime are collected afterwards.
 - The chart's dashboards are turned on here, because the old chart's
-  VictoriaLogs dashboard goes away. Those from kube-prometheus stay off until
-  stage 3: the old stack still installs them under the same UIDs.
+  VictoriaLogs dashboard goes away. Those from kube-prometheus followed
+  in stage 3, because the old stack installed them under the same UIDs.
 
 Check in Grafana that logs from before the change are still there, and that new
 ones arrive from all four nodes, `jit-talos-04` included.
+
+## Stage 3: remove kube-prometheus-stack
+
+- The chart's own scrapes, exporters, rules and dashboards take over. The
+  exporters do not reuse the old names, so uninstalling the old release cannot
+  delete them.
+- The new node-exporter pods stay `Pending` until the old ones release port
+  9100, so there is a short gap in node metrics.
+- The CoreDNS job is now called `core-dns` instead of `coredns`.
+- The API server and cAdvisor scrapes drop series that take a lot of space. The
+  two p99 latency panels of the API Server dashboard are empty because of it.
+
+Checks:
+
+- `kubectl get crd | rg monitoring.coreos.com` still lists 10.
+- `cluster:node_cpu:ratio_rate5m` returns a value. The CPU badge uses it.
+- `count({__name__=~"(apiserver|etcd)_request_duration_seconds_bucket"})`
+  returns nothing.
+- The query for rule errors from stage 1 returns nothing.
+
+Then clean up what the uninstall leaves behind. **This deletes the old metrics
+for good:**
+
+```sh
+kubectl -n o11y delete pvc \
+  prometheus-kube-prometheus-stack-db-prometheus-kube-prometheus-stack-0 \
+  alertmanager-kube-prometheus-stack-db-alertmanager-kube-prometheus-stack-0
+kubectl -n kube-system delete service kube-prometheus-stack-kubelet
+```
