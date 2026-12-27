@@ -10,7 +10,7 @@ standalone VictoriaLogs charts.
 | 1 | VictoriaMetrics next to Prometheus | Live since 2026-12-24 |
 | 2 | Grafana, Kromgo and Homepage read from it | Done |
 | 4 | Logs move into the same release | Done |
-| 3 | Remove kube-prometheus-stack | Done |
+| 3 | Remove kube-prometheus-stack | Done on 2026-12-27 |
 
 Deploy the stages one at a time, in the order of the table, and run the checks
 of each before the next.
@@ -127,8 +127,20 @@ ones arrive from all four nodes, `jit-talos-04` included.
 - The chart's own scrapes, exporters, rules and dashboards take over. The
   exporters do not reuse the old names, so uninstalling the old release cannot
   delete them.
-- The new node-exporter pods stay `Pending` until the old ones release port
-  9100, so there is a short gap in node metrics.
+- The uninstall got stuck: the old operator was deleted before it had removed
+  its finalizers, so Prometheus and Alertmanager kept running. Prometheus held
+  the memory that a new node-exporter pod needed, and the upgrade was rolled
+  back. Kubernetes and node metrics are patchy from about 18:45 to 19:17 that
+  day. This solved it:
+
+  ```sh
+  for kind in prometheuses alertmanagers; do
+    kubectl -n o11y patch $kind.monitoring.coreos.com kube-prometheus-stack \
+      --type=merge -p '{"metadata":{"finalizers":null}}'
+  done
+  flux reconcile hr victoria-metrics -n o11y --reset
+  ```
+
 - The CoreDNS job is now called `core-dns` instead of `coredns`.
 - The API server and cAdvisor scrapes drop series that take a lot of space. The
   two p99 latency panels of the API Server dashboard are empty because of it.
@@ -137,8 +149,8 @@ Checks:
 
 - `kubectl get crd | rg monitoring.coreos.com` still lists 10.
 - `cluster:node_cpu:ratio_rate5m` returns a value. The CPU badge uses it.
-- `count({__name__=~"(apiserver|etcd)_request_duration_seconds_bucket"})`
-  returns nothing.
+- `count({__name__=~"(apiserver|etcd)_request_duration_seconds_bucket",job="apiserver"})`
+  returns nothing. Without `job`, it also counts metrics-server's own series.
 - The query for rule errors from stage 1 returns nothing.
 
 Then clean up what the uninstall leaves behind. **This deletes the old metrics
@@ -149,4 +161,5 @@ kubectl -n o11y delete pvc \
   prometheus-kube-prometheus-stack-db-prometheus-kube-prometheus-stack-0 \
   alertmanager-kube-prometheus-stack-db-alertmanager-kube-prometheus-stack-0
 kubectl -n kube-system delete service kube-prometheus-stack-kubelet
+kubectl -n o11y delete secret kube-prometheus-stack-admission
 ```
