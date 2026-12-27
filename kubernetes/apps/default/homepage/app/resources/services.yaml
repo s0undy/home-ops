@@ -33,6 +33,10 @@
         href: https://horrea.${SECRET_DOMAIN}/
         icon: truenas.png
         description: Storage
+    - RustFS:
+        href: https://horrea.${SECRET_DOMAIN}:30293/rustfs/console/
+        icon: sh-rustfs.png
+        description: S3 storage
     - Proxmox:
         href: https://pax.${SECRET_DOMAIN}:8006
         icon: proxmox.png
