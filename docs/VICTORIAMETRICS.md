@@ -120,7 +120,7 @@ To roll back, revert the change.
   in stage 3, because the old stack installed them under the same UIDs.
 
 Check in Grafana that logs from before the change are still there, and that new
-ones arrive from all four nodes, `jit-talos-04` included.
+ones arrive from every node.
 
 ## Stage 3: remove kube-prometheus-stack
 

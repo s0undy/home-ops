@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents when working with code in this r
 
 ## What this repo is
 
-A GitOps monorepo for a self-hosted 4-node Talos Kubernetes cluster running on Proxmox: three control-plane nodes plus a small worker (`jit-talos-04`) that owns the Intel iGPU and only runs Jellyfin. There is no build or test suite — Flux watches the `kubernetes/` directory and applies whatever is committed to `main`. Changes take effect by merging to `main` (or `just kube reconcile` to force an immediate sync). Renovate opens PRs for dependency updates.
+A GitOps monorepo for a self-hosted 3-node Talos Kubernetes cluster running on Proxmox. All three nodes are control-plane nodes that also run workloads, and `jit-talos-02` has the Intel iGPU that Jellyfin uses. There is no build or test suite — Flux watches the `kubernetes/` directory and applies whatever is committed to `main`. Changes take effect by merging to `main` (or `just kube reconcile` to force an immediate sync). Renovate opens PRs for dependency updates.
 
 ## Tooling and commands
 

@@ -43,13 +43,6 @@ spec:
           resources:
             plugin: { requests: { memory: 96Mi } }
             registrar: { requests: { memory: 32Mi } }
-          tolerations: &gpuNodeToleration
-            # The node plugins are DaemonSets and must reach the tainted GPU node
-            # jit-talos-04, or a pod scheduled there can never mount a Ceph volume.
-            - key: gpu.intel.com/i915
-              operator: Equal
-              value: "true"
-              effect: NoSchedule
       nfs:
         enabled: false
       nvmeof:
@@ -69,4 +62,3 @@ spec:
           resources:
             plugin: { requests: { memory: 128Mi } }
             registrar: { requests: { memory: 32Mi } }
-          tolerations: *gpuNodeToleration

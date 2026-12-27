@@ -18,23 +18,21 @@ would change on the live cluster.
 | `control-plane/` | Patches applied to control plane nodes |
 | `node/${hostname}/` | Patches applied to a single node |
 
-A `worker/` directory would hold patches for every worker node. There is one worker,
-`jit-talos-04`, and everything specific to it lives in `node/jit-talos-04/` instead — it is the
-dedicated GPU node (see below), so its settings are properties of that node rather than of workers
-in general.
+There is no `worker/` directory because every node is a control plane node. One would hold
+patches for every worker node.
 
-## The GPU node
+## The iGPU
 
-`jit-talos-04` is a small (6 GB / 4 vCPU) worker that owns the Intel iGPU. Passing a PCI device to
-a Proxmox VM forces Proxmox to pin the VM's entire assigned RAM, so keeping the iGPU on a 16 GB
-control plane node reserved 16 GB on the host to serve one Jellyfin transcoder.
+`jit-talos-02` has the Intel iGPU of its Proxmox host, `pax`, for hardware transcoding in Jellyfin.
+It is a virtual GPU (Intel GVT-g), not full PCI passthrough: VM 1002 has the line
+`hostpci0: 0000:00:02.0,mdev=i915-GVTg_V5_4`. Full passthrough would make Proxmox reserve all of
+the VM's memory at boot, which the virtual GPU does not seem to do.
 
-It carries the taint `gpu.intel.com/i915=true:NoSchedule` (`node/jit-talos-04/10-kube-node.yaml`)
-so nothing but GPU work lands on it. Anything that legitimately has to run there needs a matching
-toleration — today that is Jellyfin, the ceph-csi rbd/cephfs node plugins, the Intel GPU device
-plugin, the node-feature-discovery worker and the VictoriaLogs collector. `cilium`, `spegel` and
-`node-exporter` already tolerate everything. `multus` does not run there: its chart exposes no
-tolerations value, and nothing on that node uses a NetworkAttachmentDefinition.
+Jellyfin's `gpu.intel.com/i915` limit ties it to this node, so it needs no `nodeSelector`. The Intel
+GPU device plugin advertises that resource on nodes where node-feature-discovery finds the GPU.
+
+The kernel logs i915 errors when the node boots (`Failed to disable SAGV`, `flip_done timed out`).
+Transcoding works despite them.
 
 ## Patch merge order
 

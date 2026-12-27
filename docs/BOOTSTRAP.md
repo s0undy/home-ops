@@ -173,7 +173,7 @@ Keep in mind it is recommended to have an **odd number** of control plane nodes 
    ```sh
    just talos diff
    just talos apply-node <node>
-   # e.g. just talos apply-node jit-talos-04
+   # e.g. just talos apply-node jit-talos-03
    ```
 
    The node should join the cluster automatically and workloads will be scheduled once it reports as ready.
