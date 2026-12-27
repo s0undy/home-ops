@@ -39,7 +39,7 @@ spec:
             resources:
               requests:
                 cpu: 100m
-                memory: 2560Mi
+                memory: 1Gi
               limits:
                 gpu.intel.com/i915: 1
                 memory: 4Gi
