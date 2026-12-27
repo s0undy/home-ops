@@ -1,7 +1,0 @@
----
-# Trial on one node: collect garbage more often, for a smaller heap at the cost of
-# some CPU. The default is 100. Move it to control-plane/ if it works out.
-apiVersion: v1alpha1
-kind: KubeAPIServerConfig
-env:
-  GOGC: "50"
