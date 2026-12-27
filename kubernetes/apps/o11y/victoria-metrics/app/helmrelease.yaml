@@ -152,7 +152,6 @@ spec:
             - log
             - event # Authentik
             - fields.message # towonel-agent
-            - body # Eneo
             - x-envoy-origin-path # Envoy access logs, which have no message
           streamFields:
             - kubernetes.pod_name
