@@ -31,7 +31,7 @@ spec:
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: VictoriaMetrics
           gethomepage.dev/group: Observability
-          gethomepage.dev/icon: victoriametrics.png
+          gethomepage.dev/icon: victoriametrics-light.png
           gethomepage.dev/description: Metrics storage and query
           # Route is named vmsingle-victoria-metrics but the pods are labelled vmsingle
           gethomepage.dev/pod-selector: app.kubernetes.io/name=vmsingle
