@@ -192,6 +192,16 @@ spec:
         # grafana-operator/instance already installs it, under the same UID
         node-exporter-full:
           enabled: false
+    defaultRules:
+      rules:
+        ScrapePoolHasNoTargets:
+          spec:
+            # Rook creates this ServiceMonitor, but it never has targets in external
+            # mode. The `ceph` ScrapeConfig collects those metrics instead.
+            expr: |-
+              sum(
+                vm_promscrape_scrape_pool_targets{scrape_job!="serviceScrape/rook-ceph/rook-ceph-mgr/0"}
+              ) without(status,instance,pod) == 0
     grafana:
       enabled: false
     external:
