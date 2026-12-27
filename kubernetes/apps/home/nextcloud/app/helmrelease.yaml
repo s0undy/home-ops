@@ -81,6 +81,14 @@ spec:
                   secretKeyRef:
                     name: whiteboard-secret
                     key: JWT_SECRET_KEY
+              # Read by config/smtp.config.php, along with SMTP_PASSWORD from
+              # nextcloud-secret. Overrides the mail settings in the admin UI
+              SMTP_HOST: mail.josefssonit.se
+              SMTP_SECURE: ssl
+              SMTP_PORT: "465"
+              SMTP_NAME: noreply@josefssonit.se
+              MAIL_FROM_ADDRESS: noreply
+              MAIL_DOMAIN: josefssonit.se
               PHP_MEMORY_LIMIT: 1G
               # Must match client_max_body_size in nginx.conf
               PHP_UPLOAD_LIMIT: 10G

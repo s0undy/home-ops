@@ -26,7 +26,8 @@ spec:
         - name: AUTHENTIK_POSTGRESQL__SSLMODE
           value: require
       envFrom:
-        # AUTHENTIK_SECRET_KEY and the AUTHENTIK_BOOTSTRAP_* values
+        # AUTHENTIK_SECRET_KEY, AUTHENTIK_EMAIL__PASSWORD and the
+        # AUTHENTIK_BOOTSTRAP_* values
         - secretRef:
             name: authentik-secret
       # Make the CephFS volume writable for the authentik user (1000)
@@ -47,6 +48,13 @@ spec:
         name: *app
         user: *app
         port: 5432
+      # The password is AUTHENTIK_EMAIL__PASSWORD in authentik-secret
+      email:
+        host: mail.josefssonit.se
+        port: 465
+        username: &mail noreply@josefssonit.se
+        use_ssl: true
+        from: *mail
       web:
         workers: 1 # the default is 2, at about 120Mi each
     server:

@@ -177,6 +177,34 @@ Leave out:
 After a few weeks without failures in the TLS reports, set MTA-STS to
 `enforce` and update its `_mta-sts` record.
 
+## Sending from an app
+
+Apps in the cluster connect straight to `mail.josefssonit.se:465` (implicit
+TLS) and log in as `noreply@josefssonit.se`, each with an
+[app password](https://stalw.art/docs/auth/authentication/app-password/) that
+can only send. Authentik and Nextcloud do this.
+
+Create the password signed in as `noreply@`, not as the admin: it belongs to
+the account that runs the command. In fish:
+
+```fish
+set -gx STALWART_URL https://mail.josefssonit.se
+set -gx STALWART_USER noreply@josefssonit.se
+read -sgx STALWART_PASSWORD
+stalwart-cli create AppPassword --field description=<app> --field \
+    'permissions={"@type":"Replace","permissions":{"authenticate":true,"emailSend":true}}'
+set -e STALWART_USER STALWART_PASSWORD
+```
+
+The secret is shown once; put it in the app's `secret.sops.yaml`. The default
+limit is 5 app passwords per account. To revoke one, find its id with
+`stalwart-cli query AppPassword` and run
+`stalwart-cli delete AppPassword --ids <id>`.
+
+The app must send from `noreply@josefssonit.se`. Stalwart
+[refuses senders](https://stalw.art/docs/mta/inbound/auth/#sender-verification)
+that do not belong to the account.
+
 ## Delivery problems
 
 `delivery.*` events in `docker logs stalwart` say what happened to a message;
