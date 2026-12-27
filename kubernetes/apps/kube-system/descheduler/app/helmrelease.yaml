@@ -1,0 +1,99 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: descheduler
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: descheduler
+  interval: 1h
+  values:
+    kind: Deployment
+    deschedulingInterval: 15m
+    deschedulerPolicy:
+      # Hardly any app has a PodDisruptionBudget, so without this both
+      # replicas of an app can be evicted at once
+      maxNoOfPodsToEvictTotal: 1
+      profiles:
+        - name: default
+          pluginConfig:
+            - name: DefaultEvictor
+              args:
+                nodeFit: true
+                podProtections:
+                  defaultDisabled:
+                    - FailedBarePods
+                    - PodsWithLocalStorage
+                  extraEnabled:
+                    - PodsWithPVC
+                namespaceLabelSelector:
+                  matchExpressions:
+                    - key: kubernetes.io/metadata.name
+                      operator: NotIn
+                      values:
+                        - actions-runner-system
+                        - databases
+                        - kopiur-system
+                        - rook-ceph
+                # Evicting a Forgejo runner or job pod kills the running job
+                labelSelector:
+                  matchExpressions:
+                    - key: runner
+                      operator: NotIn
+                      values:
+                        - forgejo-runner
+                        - forgejo-runner-job
+            # Balances on memory requests, which is what the scheduler places
+            # pods by. The thresholds are percentage points below and above
+            # the average of all nodes.
+            - name: LowNodeUtilization
+              args:
+                useDeviationThresholds: true
+                thresholds:
+                  memory: 5
+                targetThresholds:
+                  memory: 5
+            - name: RemoveFailedPods
+              args:
+                reasons:
+                  - ContainerStatusUnknown
+                  - NodeAffinity
+                  - NodeShutdown
+                  - Terminated
+                  - UnexpectedAdmissionError
+                includingInitContainers: true
+                excludeOwnerKinds:
+                  - Job
+                minPodLifetimeSeconds: 1800
+            - name: RemovePodsViolatingInterPodAntiAffinity
+            - name: RemovePodsViolatingNodeAffinity
+              args:
+                nodeAffinityType:
+                  - requiredDuringSchedulingIgnoredDuringExecution
+            - name: RemovePodsViolatingNodeTaints
+              args:
+                excludedTaints:
+                  - node.cilium.io/agent-not-ready
+                  - node.kubernetes.io/unschedulable
+          plugins:
+            balance:
+              enabled:
+                - LowNodeUtilization
+            deschedule:
+              enabled:
+                - RemoveFailedPods
+                - RemovePodsViolatingInterPodAntiAffinity
+                - RemovePodsViolatingNodeAffinity
+                - RemovePodsViolatingNodeTaints
+    resources:
+      requests:
+        cpu: 10m
+        memory: 128Mi
+      limits:
+        cpu: null
+        memory: 256Mi
+    service:
+      enabled: true
+    serviceMonitor:
+      enabled: true
