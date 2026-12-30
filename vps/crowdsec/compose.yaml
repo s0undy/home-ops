@@ -1,0 +1,41 @@
+---
+# Detects attacks in the host's logs. Nothing is blocked without a bouncer
+# (docs/TOWONEL.md, "CrowdSec").
+services:
+  crowdsec:
+    image: crowdsecurity/crowdsec:v1.8.3@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42
+    container_name: crowdsec
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # adm, which may read the host's logs. Without capabilities, root may not.
+    group_add: ["4"]
+    environment:
+      COLLECTIONS: crowdsecurity/linux crowdsecurity/iptables
+    volumes:
+      - config:/etc/crowdsec
+      - data:/var/lib/crowdsec/data
+      - ./acquis.yaml:/etc/crowdsec/acquis.yaml:ro
+      # The directory, because a mounted file is not followed when it rotates.
+      - /var/log:/hostlogs:ro
+    # Not `capi status`, which would call CrowdSec's servers every time.
+    healthcheck:
+      test: [CMD, cscli, lapi, status]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        tag: crowdsec
+
+volumes:
+  config:
+  data:
