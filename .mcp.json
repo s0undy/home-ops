@@ -25,6 +25,10 @@
 				"--",
 				"truenas-mcp"
 			]
+		},
+		"kubesearch": {
+			"type": "http",
+			"url": "https://beta.kubesearch.dev/mcp"
 		}
 	}
 }
