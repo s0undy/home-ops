@@ -1,0 +1,7 @@
+---
+# SSH logins and what ufw blocked, both written by rsyslog.
+filenames:
+  - /hostlogs/auth.log
+  - /hostlogs/ufw.log
+labels:
+  type: syslog
