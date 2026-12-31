@@ -32,6 +32,11 @@ services:
           curl -fsS -m 2 -o /dev/null http://127.0.0.1:8443/v1/health
     volumes:
       - data:/data
+    # RustFS on the NAS, through the tunnel: the name on its certificate must
+    # lead here. Never publish its port, 30292 (docs/TOWONEL.md).
+    networks:
+      default:
+        aliases: [horrea-10.josefssonit.se]
     deploy:
       resources:
         limits:

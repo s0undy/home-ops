@@ -42,6 +42,8 @@ hardened 2026-12-26, with RustFS 1.1.0 (chart 1.1.49).
 - The console is at <https://horrea.josefssonit.se:30293/rustfs/console/>.
   Without the path it answers 403.
 - The API cannot be reached from the LAN, so test it from a pod.
+- Containers on the VPS reach the API through the tunnel, see
+  [TOWONEL.md](TOWONEL.md#rustfs).
 - Nothing done through S3 can delete the ZFS snapshots.
 - The TrueNAS S3 service is a different server and stays off.
 
