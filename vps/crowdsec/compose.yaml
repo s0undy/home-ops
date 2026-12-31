@@ -1,5 +1,5 @@
 ---
-# Detects attacks in the host's logs. Nothing is blocked without a bouncer
+# Detects attacks in the host's logs and drops the attackers' traffic
 # (docs/TOWONEL.md, "CrowdSec").
 services:
   crowdsec:
@@ -12,6 +12,11 @@ services:
     group_add: ["4"]
     environment:
       COLLECTIONS: crowdsecurity/linux crowdsecurity/iptables
+    # BOUNCER_KEY_firewall, decrypted by doco-cd. Registers the bouncer.
+    env_file: secret.sops.env
+    # For the bouncer, which is on the host's network.
+    ports:
+      - 127.0.0.1:8088:8080/tcp
     volumes:
       - config:/etc/crowdsec
       - data:/var/lib/crowdsec/data
@@ -35,6 +40,34 @@ services:
         max-size: 10m
         max-file: "3"
         tag: crowdsec
+
+  # CrowdSec publishes no image of its own for this.
+  bouncer:
+    image: ghcr.io/bjw-s-labs/crowdsec-firewall-bouncer:0.0.38@sha256:4f0b14fa0c89899649a65d6590f5d273bd8f92af7ae9d619dc8406c057a0eb0f
+    container_name: crowdsec-bouncer
+    restart: unless-stopped
+    depends_on:
+      crowdsec:
+        condition: service_healthy
+    # Changes the host's firewall.
+    network_mode: host
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW]
+    security_opt: [no-new-privileges:true]
+    # BOUNCER_KEY_firewall, decrypted by doco-cd.
+    env_file: secret.sops.env
+    volumes:
+      - ./bouncer.yaml:/config/crowdsec-firewall-bouncer.yaml:ro
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        tag: crowdsec-bouncer
 
 volumes:
   config:

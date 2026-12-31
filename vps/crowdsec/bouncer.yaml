@@ -1,0 +1,14 @@
+---
+# Drops banned addresses in the host's firewall. ${…} comes from the
+# environment.
+mode: iptables
+log_mode: stdout
+log_level: info
+update_frequency: 10s
+api_url: http://127.0.0.1:8088/
+api_key: ${BOUNCER_KEY_firewall}
+deny_action: DROP
+# Published ports never reach INPUT: Docker forwards them to the containers.
+iptables_chains:
+  - INPUT
+  - DOCKER-USER

@@ -39,8 +39,10 @@ them; move the node image and the agent chart together.
 | `vps/blog/policy.yaml` | Anubis bot policy |
 | `vps/stalwart/compose.yaml` | the mail server on the `edge` network, see [MAIL.md](MAIL.md) |
 | `vps/vlagent/compose.yaml` | sends the logs to the cluster, see [Logs](#logs) |
-| `vps/crowdsec/compose.yaml` | detects attacks in the host's logs, see [CrowdSec](#crowdsec) |
+| `vps/crowdsec/compose.yaml` | CrowdSec and its firewall bouncer, see [CrowdSec](#crowdsec) |
 | `vps/crowdsec/acquis.yaml` | the log files CrowdSec reads |
+| `vps/crowdsec/bouncer.yaml` | the firewall chains the bouncer blocks in |
+| `vps/crowdsec/secret.sops.env` | the bouncer's API key (`BOUNCER_KEY_firewall`) |
 | `vps/age.key` | VPS age key, **gitignored**; also in the password manager |
 | `.sops.yaml` | `vps/*.sops.env` is encrypted to the cluster key and the VPS key |
 | `kubernetes/apps/network/towonel-agent/` | agent chart (2 replicas) and the `external` DNSEndpoint |
@@ -56,8 +58,9 @@ them; move the node image and the agent chart together.
 Five stacks share the `edge` bridge network (`10.250.0.0/24` and
 `fd00:ed9e::/64`), which the caddy stack creates. Caddy publishes 80, 443 and
 8443/tcp, towonel only 51820/udp for iroh, and Stalwart the mail ports 25,
-465 and 993/tcp (plus 8080 on loopback). vlagent publishes nothing, and
-CrowdSec has a network of its own. Caddy routes:
+465 and 993/tcp (plus 8080 on loopback). vlagent publishes nothing. CrowdSec
+has a network of its own and 8088 on loopback, for its bouncer on the host's
+network. Caddy routes:
 
 | Listener | Match | Destination |
 | --- | --- | --- |
@@ -390,11 +393,19 @@ container ──TLS──▶ towonel:30292 ══iroh QUIC══▶ towonel-agen
 ## CrowdSec
 
 [CrowdSec](https://docs.crowdsec.net/) reads `auth.log` and `ufw.log` and
-decides which addresses to ban for SSH password guessing and port scans.
+bans addresses for SSH password guessing and port scans, for 4 hours by
+default. The
+[firewall bouncer](https://docs.crowdsec.net/u/bouncers/firewall/) drops
+everything from a banned address, over IPv4 and IPv6.
 
-- **Nothing is blocked yet.** That takes a bouncer, which is not installed, see
-  [#1591](https://github.com/s0undy/home-ops/issues/1591). Until then the bans
-  are only a list.
+- **It covers every port,** including the published ones that bypass ufw: the
+  bouncer blocks in both `INPUT` and Docker's `DOCKER-USER` chain. That means
+  SSH, mail, the tunnel and all sites and cluster apps behind it.
+- **Mail can be lost quietly.** A mail server on the blocklist cannot connect,
+  and Stalwart logs nothing. Mail to a banned server does not get through
+  either.
+- **If CrowdSec stops,** the bans in place stay until they expire. If the
+  bouncer stops, nothing is blocked.
 - **It shares what it sees.** The address and the kind of each attack go to
   CrowdSec, which sends its
   [community blocklist](https://docs.crowdsec.net/docs/central_api/community_blocklist)
@@ -410,17 +421,27 @@ docker exec crowdsec cscli metrics show acquisition   # lines read and parsed
 docker exec crowdsec cscli alerts list                # what was detected
 docker exec crowdsec cscli decisions list             # own bans
 docker exec crowdsec cscli decisions list -a          # with the blocklist
+docker exec crowdsec cscli decisions list --ip <address>   # is it banned?
 docker exec crowdsec cscli decisions delete --ip <address>
+docker exec crowdsec cscli metrics show bouncers      # what was dropped
+docker stop crowdsec-bouncer                          # block nothing
 ```
+
+- **Locked out:** run the last command from HostUp's console, or connect from
+  another address.
+- **Changing the key:** CrowdSec keeps the old one until it is deleted. After
+  `sops edit vps/crowdsec/secret.sops.env` is deployed, run
+  `docker exec crowdsec cscli bouncers delete firewall` and
+  `docker restart crowdsec crowdsec-bouncer`.
 
 ### Allowlist
 
 Addresses on the
 [allowlist](https://docs.crowdsec.net/docs/local_api/centralized_allowlists)
-are never banned, not even by the blocklist. The home connection must be on it
-before a bouncer is installed: SSH and the towonel agents come from there, so a
-ban would take down every cluster app. Its IPv6 prefix has changed
-before, so a single /64 is not enough.
+are never banned, not even by the blocklist. The home connection must be on it:
+SSH and the towonel agents come from there, so a ban would take down every
+cluster app. Its IPv6 prefix has changed before, so a single /64 is not enough.
+After rebuilding the VPS, fill the list right away.
 
 The list is in the `crowdsec_data` volume, not in Git:
 
