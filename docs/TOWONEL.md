@@ -367,6 +367,26 @@ To change the token, put the same value in `vps/vlagent/secret.sops.env`
 `kubernetes/apps/o11y/vps-logs/app/secret.sops.yaml` (`token`) with
 `sops edit`. Lines wait on the VPS until both sides have it.
 
+## RustFS
+
+Containers on the `edge` network reach the S3 API of [RustFS](RUSTFS.md) on the
+NAS at `https://horrea-10.josefssonit.se:30292`. It is meant for the mail
+backups, see [#1582](https://github.com/s0undy/home-ops/issues/1582).
+
+```text
+container ──TLS──▶ towonel:30292 ══iroh QUIC══▶ towonel-agent
+          ──▶ horrea-10:30292
+```
+
+- **The name leads to towonel.** It is an alias in `vps/towonel/compose.yaml`,
+  so that the certificate matches. TLS ends at RustFS.
+- **Not public.** As with the logs, only the `edge` network reaches the port, as
+  long as it is not published.
+- **The whole API is reachable,** including the admin functions, from every
+  container on that network. Only RustFS's own users and policies protect it, so
+  install its security fixes within a few days. The console is not in the
+  tunnel.
+
 ## CrowdSec
 
 [CrowdSec](https://docs.crowdsec.net/) reads `auth.log` and `ufw.log` and
