@@ -441,14 +441,21 @@ Addresses on the
 are never banned, not even by the blocklist. The home connection must be on it:
 SSH and the towonel agents come from there, so a ban would take down every
 cluster app. Its IPv6 prefix has changed before, so a single /64 is not enough.
-After rebuilding the VPS, fill the list right away.
+Let's Encrypt is on it too: the community blocklist had one of its outbound
+servers, and it must reach the VPS to renew certificates. It
+[does not publish](https://letsencrypt.org/docs/faq/) the addresses it uses, so
+if a renewal fails, check the blocklist first.
 
-The list is in the `crowdsec_data` volume, not in Git:
+The lists are in the `crowdsec_data` volume, not in Git. After rebuilding the
+VPS, fill them right away:
 
 ```sh
 docker exec crowdsec cscli allowlists create home -d 'home connection'
 docker exec crowdsec cscli allowlists add home <IPv4 address> <IPv6 range>
-docker exec crowdsec cscli allowlists inspect home
+docker exec crowdsec cscli allowlists create letsencrypt \
+  -d 'certificate validation'
+docker exec crowdsec cscli allowlists add letsencrypt 23.178.112.0/24
+docker exec crowdsec cscli allowlists check <address>
 ```
 
 ## Decisions and limitations
