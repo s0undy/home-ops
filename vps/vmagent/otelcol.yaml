@@ -1,0 +1,28 @@
+---
+receivers:
+  docker_stats:
+    endpoint: unix:///docker-proxy/docker.sock
+    collection_interval: 30s
+    metrics:
+      container.pids.count:
+        enabled: true
+      container.restarts:
+        enabled: true
+      container.state.health.status:
+        enabled: true
+      container.uptime:
+        enabled: true
+
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:9464
+    without_scope_info: true
+    # Not the ID, hostname and image, which change with every update.
+    resource_constant_labels:
+      included: [container.name]
+
+service:
+  pipelines:
+    metrics:
+      receivers: [docker_stats]
+      exporters: [prometheus]
