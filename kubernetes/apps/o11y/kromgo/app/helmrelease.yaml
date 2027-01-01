@@ -41,7 +41,7 @@ spec:
         - id: cluster_memory_usage
           title: Memory
           icon: mdi:memory
-          query: (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)) * 100
+          query: (1 - sum(node_memory_MemAvailable_bytes{job="node-exporter"}) / sum(node_memory_MemTotal_bytes{job="node-exporter"})) * 100
           valueExpr: humanizeFloat(math.round(result)) + "%"
           colorExpr: colorScale(result, [50.0, 80.0], ["green", "orange", "red"])
         - id: cluster_age

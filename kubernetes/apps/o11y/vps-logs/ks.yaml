@@ -1,6 +1,6 @@
 ---
-# Receives the logs of the VPS (docs/TOWONEL.md, "Logs"). The sender is the
-# Compose stack in vps/vlagent.
+# Receives the logs and metrics of the VPS (docs/TOWONEL.md, "Logs"). The senders
+# are the Compose stacks in vps/vlagent and vps/vmagent.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:

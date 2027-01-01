@@ -23,3 +23,29 @@ spec:
         - "AccountID: 0"
         - "ProjectID: 0"
         - "VL-Extra-Fields: source=vps"
+---
+# A user of its own, because VpsLogsMissing counts the requests of `vps`. VMAuth
+# ignores an extra_label from the sender, and VMSingle replaces a `source` label
+# that is already set.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMUser
+metadata:
+  name: vps-metrics
+  labels:
+    vmauth: vps-logs
+spec:
+  name: vps-metrics
+  tokenRef:
+    name: vps-logs
+    key: metrics-token
+  targetRefs:
+    - crd:
+        kind: VMSingle
+        name: victoria-metrics
+        namespace: o11y
+      paths:
+        - /api/v1/write
+      query_args:
+        - name: extra_label
+          values:
+            - source=vps
