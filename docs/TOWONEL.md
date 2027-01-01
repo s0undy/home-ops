@@ -411,7 +411,7 @@ everything from a banned address, over IPv4 and IPv6.
   [community blocklist](https://docs.crowdsec.net/docs/central_api/community_blocklist)
   in return. `DISABLE_ONLINE_API: "true"` turns off both.
 - **Stalwart is not covered.** It bans by itself, see
-  [MAIL.md](MAIL.md#operations).
+  [MAIL.md](MAIL.md#automatic-bans).
 - **Rules** update when the container restarts.
 
 On the VPS:

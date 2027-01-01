@@ -139,6 +139,8 @@ stalwart-cli update Domain $domain --field \
 3. Run `docker restart stalwart`. From here on the CLI uses
    `STALWART_URL=https://mail.josefssonit.se`, and 8080 answers only in
    recovery mode.
+4. Allow the home connection and limit the
+   [automatic bans](#automatic-bans).
 
 ### 5. Mail records
 
@@ -332,6 +334,55 @@ stalwart-cli create EventTracingLevel --field event=auth.failed \
 stalwart-cli create Action/ReloadSettings --json '{}'
 ```
 
+## Automatic bans
+
+Stalwart [bans](https://stalw.art/docs/server/auto-ban/) addresses by itself
+and closes their connections on every port. CrowdSec does not read its log, and
+CrowdSec's allowlist does not apply here.
+
+| Ban | After | For |
+| --- | --- | --- |
+| Password guessing | 20 failed logins a day | 30 days |
+| Unknown recipients, relaying | 35 attempts a day (default) | 30 days |
+| SMTP sessions over the time limit | 150 a day (default) | 30 days |
+| Scanning | 30 a day, or one request for a path like `/wp-login.php` (default) | 30 days |
+
+- **The home connection must be allowed.** A ban would also stop mail from
+  Authentik and Nextcloud, and the metrics.
+- **Failed logins also count per account,** from all addresses together. While
+  someone guesses an account's password, one mistyped password from an address
+  that is not allowed can ban it, for at most a day.
+- **IPv6 is banned by /64,** except in that case.
+
+The settings are in Stalwart's database. To set them, with the CLI set up as in
+[step 3](#3-proxy-trust-and-certificate) and
+`STALWART_URL=https://mail.josefssonit.se`, in fish. The home addresses are the
+same as on [CrowdSec's allowlist](TOWONEL.md#allowlist), and the times are in
+milliseconds:
+
+```fish
+for address in <IPv4 address> <IPv6 range>
+    stalwart-cli create AllowedIp --field address=$address \
+        --field 'reason=home connection'
+end
+stalwart-cli update Security --json '{
+    "authBanRate": {"count": 20, "period": 86400000},
+    "authBanPeriod": 2592000000,
+    "abuseBanPeriod": 2592000000,
+    "loiterBanPeriod": 2592000000,
+    "scanBanPeriod": 2592000000
+}'
+stalwart-cli create Action/ReloadSettings --json '{}'   # or nothing changes
+```
+
+To see the bans and lift one:
+
+```fish
+stalwart-cli query BlockedIp
+stalwart-cli delete BlockedIp --ids <id>
+stalwart-cli create Action/ReloadBlockedIps   # or it stays banned
+```
+
 ## Operations
 
 - **Backups:** none yet. Losing the VPS or `stalwart_data` loses all mail, see
@@ -339,9 +390,8 @@ stalwart-cli create Action/ReloadSettings --json '{}'
 - **Updates:** Renovate opens a PR per release; read the release notes. Any
   1.x installs over an older one, but going back is not supported.
 - **DKIM:** keys do not rotate with manual DNS.
-- **Banned address:** clients see closed connections. Bans are permanent by
-  default; delete the entry under Settings › Security › Blocked IPs and run
-  `stalwart-cli create Action/ReloadBlockedIps`.
+- **Banned address:** clients see closed connections, see
+  [Automatic bans](#automatic-bans).
 - **DNSSEC warning at start:** if the log says that the resolver cannot
   validate DNSSEC, Stalwart skips DANE for outgoing mail. Delivery works.
 - **Locked out:** start the server in recovery mode by hand, with the stack
