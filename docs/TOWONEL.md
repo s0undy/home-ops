@@ -39,6 +39,9 @@ them; move the node image and the agent chart together.
 | `vps/blog/policy.yaml` | Anubis bot policy |
 | `vps/stalwart/compose.yaml` | the mail server on the `edge` network, see [MAIL.md](MAIL.md) |
 | `vps/vlagent/compose.yaml` | sends the logs to the cluster, see [Logs](#logs) |
+| `vps/vmagent/compose.yaml` | sends the metrics to the cluster, see [Metrics](#metrics) |
+| `vps/vmagent/scrape.yaml` | what vmagent collects |
+| `vps/vmagent/otelcol.yaml` | which container metrics are read from Docker |
 | `vps/crowdsec/compose.yaml` | CrowdSec and its firewall bouncer, see [CrowdSec](#crowdsec) |
 | `vps/crowdsec/acquis.yaml` | the log files CrowdSec reads |
 | `vps/crowdsec/bouncer.yaml` | the firewall chains the bouncer blocks in |
@@ -47,7 +50,7 @@ them; move the node image and the agent chart together.
 | `.sops.yaml` | `vps/*.sops.env` is encrypted to the cluster key and the VPS key |
 | `kubernetes/apps/network/towonel-agent/` | agent chart (2 replicas) and the `external` DNSEndpoint |
 | `…/towonel-agent/app/secret.sops.yaml` | invite token (`TOWONEL_INVITE_TOKEN`) |
-| `kubernetes/apps/o11y/vps-logs/` | receives the logs from the VPS |
+| `kubernetes/apps/o11y/vps-logs/` | receives the logs and metrics from the VPS |
 | `kubernetes/apps/network/envoy-gateway/app/envoy.yaml` | `envoy-external` policy: optional PROXY v2, no HTTP/3 |
 | `kubernetes/apps/network/hostup-dns/` | external-dns, DNS-only records (see [HOSTUP.md](HOSTUP.md)) |
 
@@ -55,12 +58,13 @@ them; move the node image and the agent chart together.
 
 ### VPS
 
-Five stacks share the `edge` bridge network (`10.250.0.0/24` and
+Six stacks share the `edge` bridge network (`10.250.0.0/24` and
 `fd00:ed9e::/64`), which the caddy stack creates. Caddy publishes 80, 443 and
 8443/tcp, towonel only 51820/udp for iroh, and Stalwart the mail ports 25,
-465 and 993/tcp (plus 8080 on loopback). vlagent publishes nothing. CrowdSec
-has a network of its own and 8088 on loopback, for its bouncer on the host's
-network. Caddy routes:
+465 and 993/tcp (plus 8080 on loopback). vlagent and vmagent publish nothing.
+CrowdSec has a network of its own and 8088 on loopback, for its bouncer on the
+host's network. vmagent's exporters are on the internal `metrics` network
+(`10.250.1.0/24`). Caddy routes:
 
 | Listener | Match | Destination |
 | --- | --- | --- |
@@ -88,7 +92,8 @@ an IPv4-only network, Docker maps the host's IPv6 ports to the container's
 IPv4 address, and IPv6 clients would lose their address.
 
 Firewall (ufw): 22/tcp, 80/tcp, 443/tcp, 8443/tcp, 25/tcp, 465/tcp, 993/tcp
-(mail) and 51820/udp (iroh) inbound; everything else denied. ufw filters
+(mail) and 51820/udp (iroh) inbound, and 9100/tcp from `10.250.1.0/24` to
+`10.250.1.1` (see [Metrics](#metrics)); everything else denied. ufw filters
 only traffic to the host itself: Docker DNATs published ports to the
 containers and accepts them in its own forward rules, so a published port is
 open whatever ufw says. Publish nothing beyond the ports above.
@@ -150,9 +155,9 @@ From an empty VPS to a running hub:
    If doco-cd logs a permission error reading `/run/secrets/sops_age_key`,
    loosen the file's mode (`chmod 644`).
 5. Bootstrap doco-cd once. It deploys every stack under `vps/` (`caddy`,
-   then `blog`, `stalwart`, `towonel` and `vlagent`; `crowdsec` waits for
-   nothing) and the `doco-cd` stack that keeps itself up to date from then
-   on; never run it again on the same host:
+   then `blog`, `stalwart`, `towonel`, `vlagent` and `vmagent`; `crowdsec`
+   waits for nothing) and the `doco-cd` stack that keeps itself up to date
+   from then on; never run it again on the same host:
 
    ```sh
    docker volume create doco-cd_data
@@ -170,8 +175,8 @@ From an empty VPS to a running hub:
 
 6. Check:
    - `docker compose ls` lists `blog`, `caddy`, `crowdsec`, `doco-cd`,
-     `stalwart`, `towonel` and `vlagent`, and `docker ps` shows `crowdsec`
-     and `towonel` as healthy.
+     `stalwart`, `towonel`, `vlagent` and `vmagent`, and `docker ps` shows
+     `crowdsec`, `docker-proxy` and `towonel` as healthy.
    - `docker logs caddy` shows `certificate obtained successfully` for
      `hub.josefssonit.se`.
    - `ip6tables -t nat -S DOCKER` has DNAT rules for ports 80, 443, 8443
@@ -369,6 +374,51 @@ To change the token, put the same value in `vps/vlagent/secret.sops.env`
 (`remoteWrite_bearerToken`) and
 `kubernetes/apps/o11y/vps-logs/app/secret.sops.yaml` (`token`) with
 `sops edit`. Lines wait on the VPS until both sides have it.
+
+## Metrics
+
+vmagent on the VPS collects CPU, memory, disk and network for the host, and the
+same for each container, every 30 seconds. It sends them the same way as the
+logs.
+
+```text
+node-exporter (host) ───────────────────┐
+Docker ──▶ docker-proxy ──▶ otelcol ────┴▶ vmagent ──▶ towonel:8427
+  ══iroh QUIC══▶ towonel-agent ──▶ vmauth-vps-logs:8427 ──▶ vmsingle
+```
+
+- **Not public.** No ports are published. otelcol is only on the `metrics`
+  network. node-exporter uses the host's network and listens on `10.250.1.1`,
+  the host's address on `metrics`, which ufw opens to that network alone:
+
+  ```sh
+  ufw allow from 10.250.1.0/24 to 10.250.1.1 port 9100 proto tcp
+  ```
+
+- **Write only.** The token is for `/api/v1/write` and nothing else, and VMAuth
+  sets `source=vps` on every series. Whoever takes over the VPS can add series
+  under any job name, but not read any.
+- **Docker socket.** Access to it amounts to root on the host, so only
+  docker-proxy has it. It passes on only the read requests otelcol needs. One of
+  them shows the environment of every container, secrets included, so otelcol is
+  on a network without internet access.
+- **Why not cAdvisor.** With Docker's `overlayfs` storage driver it also needs
+  containerd's socket, which docker-proxy cannot filter.
+- **Outages.** vmagent keeps up to 1 GiB on disk and sends it later.
+- **Left out:** the disk space each container uses. Disk I/O is there.
+
+The jobs are `vps-node`, `vps-docker` and `vps-vmagent`, all with
+`instance="jit-vps"`. In `vps-docker`, `container_name` tells the containers
+apart. `container_memory_percent_ratio` and `container_cpu_utilization_ratio`
+are percentages, despite their names.
+
+otelcol's Docker receiver is still in alpha, so an update may rename metrics.
+Read its release notes before merging one.
+
+To change the token, put the same value in `vps/vmagent/secret.sops.env`
+(`remoteWrite_bearerToken`) and
+`kubernetes/apps/o11y/vps-logs/app/secret.sops.yaml` (`metrics-token`) with
+`sops edit`.
 
 ## RustFS
 

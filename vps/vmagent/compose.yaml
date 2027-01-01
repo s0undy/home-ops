@@ -1,0 +1,152 @@
+---
+# Sends the metrics of the host and of every container to VictoriaMetrics in
+# the cluster (docs/TOWONEL.md, "Metrics").
+services:
+  vmagent:
+    # Keep at or below the VictoriaMetrics version in the cluster.
+    image: quay.io/victoriametrics/vmagent:v1.159.0@sha256:0ee1ecd8af77abec18f81a3905ea92f8dca3480bdbc4d85f178bab3ad4ac621e
+    container_name: vmagent
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # remoteWrite_bearerToken, decrypted by doco-cd.
+    env_file: secret.sops.env
+    command:
+      - -envflag.enable
+      - -promscrape.config=/etc/vmagent/scrape.yaml
+      # Port 8427 exists only on the edge network. The towonel agent opens it
+      # and forwards it to VMAuth in the cluster.
+      - -remoteWrite.url=http://towonel:8427/api/v1/write
+      - -remoteWrite.tmpDataPath=/data
+      # When the cluster is unreachable for so long that this fills up, the
+      # oldest samples are dropped.
+      - -remoteWrite.maxDiskUsagePerURL=1GiB
+    volumes:
+      - data:/data
+      - ./scrape.yaml:/etc/vmagent/scrape.yaml:ro
+    networks: [edge, metrics]
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        tag: vmagent
+
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.13.1@sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7
+    container_name: node-exporter
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # Without the host's namespaces it would measure its own container.
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      # The host's address on the metrics network below. ufw must allow it.
+      - --web.listen-address=10.250.1.1:9100
+      # Docker gives a container a new interface every time it starts.
+      - --collector.netdev.device-exclude=^veth
+      - --collector.netclass.ignored-devices=^veth
+    volumes:
+      - /:/host:ro,rslave
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        tag: node-exporter
+
+  otelcol:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+    container_name: otelcol
+    restart: unless-stopped
+    depends_on:
+      docker-proxy:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./otelcol.yaml:/etc/otelcol-contrib/config.yaml:ro
+      - docker-proxy:/docker-proxy:ro
+    # It can read the environment of every container, secrets included. This
+    # network has no way out to the internet.
+    networks: [metrics]
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        tag: otelcol
+
+  # Access to the Docker socket amounts to root on the host, even when it is
+  # mounted read-only. This passes on only the requests otelcol needs.
+  docker-proxy:
+    image: wollomatic/socket-proxy:1.14.0@sha256:fead157c4de4092461267092be49c993c2e6dd296a54c89ed04b8c870016b045
+    container_name: docker-proxy
+    restart: unless-stopped
+    read_only: true
+    # Root owns the Docker socket, so it may open it without capabilities.
+    user: "0:0"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    network_mode: none
+    command:
+      - -proxysocketendpoint=/docker-proxy/docker.sock
+      # otelcol does not run as root. Nothing else mounts the volume.
+      - -proxysocketendpointfilemode=0666
+      - -allowhealthcheck
+      - -allowHEAD=/_ping
+      - -allowGET=(/v1\.[0-9]+)?/(_ping|events|containers/json|containers/[0-9a-f]{64}/(json|stats))
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - docker-proxy:/docker-proxy
+    healthcheck:
+      test: [CMD, /healthcheck]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        tag: docker-proxy
+
+volumes:
+  data:
+  docker-proxy:
+
+networks:
+  # For the exporters, which only vmagent needs to reach.
+  metrics:
+    name: metrics
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.250.1.0/24
+          gateway: 10.250.1.1
+  # Created by the caddy stack (see .doco-cd.yml here).
+  edge:
+    name: edge
+    external: true

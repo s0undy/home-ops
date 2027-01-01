@@ -1,0 +1,20 @@
+---
+global:
+  scrape_interval: 30s
+scrape_configs:
+  # Not `node-exporter`: the stock alerts for the Talos nodes match that name.
+  - job_name: vps-node
+    static_configs:
+      - targets: [10.250.1.1:9100]
+        labels:
+          instance: jit-vps
+  - job_name: vps-docker
+    static_configs:
+      - targets: [otelcol:9464]
+        labels:
+          instance: jit-vps
+  - job_name: vps-vmagent
+    static_configs:
+      - targets: [127.0.0.1:8429]
+        labels:
+          instance: jit-vps
