@@ -141,6 +141,7 @@ stalwart-cli update Domain $domain --field \
    recovery mode.
 4. Allow the home connection and limit the
    [automatic bans](#automatic-bans).
+5. Turn on [MFA](#mfa) for every account.
 
 ### 5. Mail records
 
@@ -179,6 +180,44 @@ Leave out:
 After a few weeks without failures in the TLS reports, set MTA-STS to
 `enforce` and update its `_mta-sts` record.
 
+## MFA
+
+Every account has [TOTP](https://stalw.art/docs/auth/authentication/2fa/)
+turned on. Stalwart cannot enforce it, so turn it on for each new account, in
+the web interface under Account › Credentials › Password.
+
+The code can only be entered in the browser. Everywhere else the account
+password is refused, so mail, calendar and contacts clients need OAuth or an
+[app password](https://stalw.art/docs/auth/authentication/app-password/),
+created under Account › Credentials › App Passwords. Create it before turning
+on TOTP, or the client stops working until it has one.
+
+### The CLI
+
+Without a user and password the CLI signs in through the browser, and
+remembers it until `stalwart-cli logout`. In fish:
+
+```fish
+set -gx STALWART_URL https://mail.josefssonit.se
+set -e STALWART_USER STALWART_PASSWORD
+stalwart-cli query Account
+```
+
+### Lost authenticator
+
+App passwords keep working. The admin turns TOTP off for the account, which
+then signs in with the password alone and sets it up again:
+
+```fish
+stalwart-cli query Account
+stalwart-cli get Account <id>   # which credential is the Password, from 0
+stalwart-cli update Account <id> --field credentials/0/otpUrl=null
+```
+
+If it is the admin's, do the same in recovery mode, see "Locked out" under
+[Operations](#operations). There, `STALWART_URL` is `http://127.0.0.1:8080`,
+and `STALWART_USER` and `STALWART_PASSWORD` are those of the recovery admin.
+
 ## Sending from an app
 
 Apps in the cluster connect straight to `mail.josefssonit.se:465` (implicit
@@ -187,15 +226,16 @@ TLS) and log in as `noreply@josefssonit.se`, each with an
 can only send. Authentik and Nextcloud do this.
 
 Create the password signed in as `noreply@`, not as the admin: it belongs to
-the account that runs the command. In fish:
+the account that runs the command. The CLI signs in
+[through the browser](#the-cli). In fish:
 
 ```fish
 set -gx STALWART_URL https://mail.josefssonit.se
-set -gx STALWART_USER noreply@josefssonit.se
-read -sgx STALWART_PASSWORD
+set -e STALWART_USER STALWART_PASSWORD
+stalwart-cli logout   # forget the admin's sign-in
 stalwart-cli create AppPassword --field description=<app> --field \
     'permissions={"@type":"Replace","permissions":{"authenticate":true,"emailSend":true}}'
-set -e STALWART_USER STALWART_PASSWORD
+stalwart-cli logout
 ```
 
 The secret is shown once; put it in the app's `secret.sops.yaml`. The default
@@ -285,8 +325,7 @@ receivers yet, so they only show in Grafana.
 ### Setting or changing the password
 
 Never enable the endpoint without a password, since it is public. With the CLI
-set up as in [step 3](#3-proxy-trust-and-certificate) and
-`STALWART_URL=https://mail.josefssonit.se`, in fish:
+[signed in](#the-cli) as the admin, in fish:
 
 ```fish
 set pw (openssl rand -hex 24)
@@ -354,10 +393,9 @@ CrowdSec's allowlist does not apply here.
   that is not allowed can ban it, for at most a day.
 - **IPv6 is banned by /64,** except in that case.
 
-The settings are in Stalwart's database. To set them, with the CLI set up as in
-[step 3](#3-proxy-trust-and-certificate) and
-`STALWART_URL=https://mail.josefssonit.se`, in fish. The home addresses are the
-same as on [CrowdSec's allowlist](TOWONEL.md#allowlist), and the times are in
+The settings are in Stalwart's database. To set them, with the CLI
+[signed in](#the-cli) as the admin, in fish. The home addresses are the same as
+on [CrowdSec's allowlist](TOWONEL.md#allowlist), and the times are in
 milliseconds:
 
 ```fish
