@@ -25,4 +25,4 @@ JUST_UNSTABLE = "1"
 "aqua:siderolabs/talos" = "1.14.8"
 "aqua:yannh/kubeconform" = "0.8.0"
 "node" = "24.24.0"
-"npm:@truenas/mcp" = { version = "0.2.5", allow_low_downloads = true }
+"npm:@truenas/mcp" = { version = "0.3.0", allow_low_downloads = true }
