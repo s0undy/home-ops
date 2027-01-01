@@ -25,3 +25,77 @@ spec:
             severity: warning
           annotations:
             summary: VictoriaLogs rejected {{ printf "%.0f" $value }} requests from log collectors in the last 15 minutes.
+
+    # TargetDown covers an exporter that stops, and the stock vmagent alerts cover
+    # samples that are dropped.
+    - name: vps-metrics
+      rules:
+        # Without them the other alerts here cannot fire.
+        - alert: VpsMetricsMissing
+          expr: absent(up{job="vps-node"})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: No metrics have arrived from the VPS for 15 minutes.
+
+        - alert: VpsFilesystemAlmostFull
+          expr: |
+            node_filesystem_avail_bytes{job="vps-node",fstype!="tmpfs"}
+              / node_filesystem_size_bytes{job="vps-node",fstype!="tmpfs"} * 100 < 10
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: Filesystem {{ $labels.mountpoint }} on the VPS has {{ printf "%.1f" $value }}% space left.
+
+        - alert: VpsMemoryLow
+          expr: |
+            node_memory_MemAvailable_bytes{job="vps-node"}
+              / node_memory_MemTotal_bytes{job="vps-node"} * 100 < 10
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: The VPS has {{ printf "%.1f" $value }}% memory available.
+
+        # The collector does not report these per container. The kernel's log on
+        # the VPS names the process.
+        - alert: VpsOomKill
+          expr: increase(node_vmstat_oom_kill{job="vps-node"}[15m]) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: The VPS ran out of memory, for the host or a container, and killed {{ printf "%.0f" $value }} processes in the last 15 minutes.
+
+        # A percentage, despite the name.
+        - alert: VpsContainerMemoryHigh
+          expr: container_memory_percent_ratio{job="vps-docker"} > 90
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Container {{ $labels.container_name }} on the VPS uses {{ printf "%.0f" $value }}% of its memory limit.
+
+        - alert: VpsContainerRestarting
+          expr: increase(container_restarts_total{job="vps-docker"}[30m]) > 3
+          labels:
+            severity: warning
+          annotations:
+            summary: Container {{ $labels.container_name }} on the VPS restarted {{ printf "%.0f" $value }} times in the last 30 minutes.
+
+        # Also catches a container that crashes right after it starts, which is
+        # rarely running when its restarts are counted. Resolves after an hour, in
+        # case it was removed on purpose. doco-cd's name changes when it updates.
+        - alert: VpsContainerMissing
+          expr: |
+            (
+              last_over_time(container_uptime_seconds{job="vps-docker",container_name!~"doco-cd-.+"}[1h])
+                unless on (container_name) container_uptime_seconds{job="vps-docker"}
+            )
+              and on () (up{job="vps-docker"} == 1)
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: Container {{ $labels.container_name }} on the VPS is no longer running.

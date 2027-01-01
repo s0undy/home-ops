@@ -7,3 +7,11 @@ resources:
   - ./vmuser.yaml
   - ./networkpolicy.yaml
   - ./prometheusrule.yaml
+  - ./grafanadashboard.yaml
+configMapGenerator:
+  - name: vps-dashboards
+    files:
+      - ./config/vps-containers-dashboard.json
+generatorOptions:
+  # The GrafanaDashboard CR references this by a fixed name.
+  disableNameSuffixHash: true

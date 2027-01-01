@@ -412,8 +412,14 @@ The jobs are `vps-node`, `vps-docker` and `vps-vmagent`, all with
 apart. `container_memory_percent_ratio` and `container_cpu_utilization_ratio`
 are percentages, despite their names.
 
-otelcol's Docker receiver is still in alpha, so an update may rename metrics.
-Read its release notes before merging one.
+In Grafana, the containers are in *VPS containers*. The host is in *Node Exporter
+Full*, under the job `vps-node`. The alerts are in
+`kubernetes/apps/o11y/vps-logs/app/prometheusrule.yaml`.
+
+- otelcol's Docker receiver is still in alpha, so an update may rename metrics.
+  Read its release notes before merging one: alerts on a renamed metric go quiet.
+- `VpsContainerMissing` also fires when a container is removed on purpose, and
+  resolves within an hour.
 
 To change the token, put the same value in `vps/vmagent/secret.sops.env`
 (`remoteWrite_bearerToken`) and
