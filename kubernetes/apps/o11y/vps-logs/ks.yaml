@@ -1,6 +1,6 @@
 ---
-# Receives the logs and metrics of the VPS (docs/TOWONEL.md, "Logs"). The senders
-# are the Compose stacks in vps/vlagent and vps/vmagent.
+# Receives the logs and metrics of the VPS (docs/TOWONEL.md, "Logs" and
+# "Metrics"). The senders are the Compose stacks in vps/vlagent and vps/vmagent.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -9,8 +9,11 @@ spec:
   dependsOn:
     - name: prometheus-operator-crds # provides the PrometheusRule CRD
     - name: victoria-metrics # provides the VMAuth and VMUser CRDs
+    - name: grafana-operator # provides the GrafanaDashboard CRD
   interval: 1h
   path: ./kubernetes/apps/o11y/vps-logs/app
+  # No postBuild.substituteFrom: envsubst would replace Grafana's `${...}` tokens
+  # in app/config/vps-containers-dashboard.json.
   prune: true
   sourceRef:
     kind: GitRepository
