@@ -275,6 +275,9 @@ were identical except for its active log.
 All of it needs `age.key`, which decrypts the secrets in this repo. Keep a copy
 outside the cluster and the NAS.
 
+If the NAS is gone, restore from Hexabyte, see
+[OFFSITE.md](OFFSITE.md#restoring).
+
 ### Testing Postgres
 
 This cluster only reads from the bucket. It has no `spec.plugins`, so it
