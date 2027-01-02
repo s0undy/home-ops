@@ -38,6 +38,7 @@ them; move the node image and the agent chart together.
 | `vps/blog/compose.yaml` | the blog and Anubis on the `edge` network, see [Blog](#blog) |
 | `vps/blog/policy.yaml` | Anubis bot policy |
 | `vps/stalwart/compose.yaml` | the mail server on the `edge` network, see [MAIL.md](MAIL.md) |
+| `vps/talk/` | media for Nextcloud Talk, see [TALK.md](TALK.md) |
 | `vps/vlagent/compose.yaml` | sends the logs to the cluster, see [Logs](#logs) |
 | `vps/vmagent/compose.yaml` | sends the metrics to the cluster, see [Metrics](#metrics) |
 | `vps/vmagent/scrape.yaml` | what vmagent collects |
@@ -58,22 +59,25 @@ them; move the node image and the agent chart together.
 
 ### VPS
 
-Six stacks share the `edge` bridge network (`10.250.0.0/24` and
+Seven stacks share the `edge` bridge network (`10.250.0.0/24` and
 `fd00:ed9e::/64`), which the caddy stack creates. Caddy publishes 80, 443 and
-8443/tcp, towonel only 51820/udp for iroh, and Stalwart the mail ports 25,
-465 and 993/tcp (plus 8080 on loopback). vlagent and vmagent publish nothing.
+8443/tcp, towonel only 51820/udp for iroh, Stalwart the mail ports 25, 465 and
+993/tcp (plus 8080 on loopback), and the talk stack 443/udp. vlagent and vmagent
+publish nothing. Janus is on the internal `media` network (`10.250.2.0/24`).
 CrowdSec has a network of its own and 8088 on loopback, for its bouncer on the
 host's network. vmagent's exporters are on the internal `metrics` network
 (`10.250.1.0/24`). Caddy routes:
 
 | Listener | Match | Destination |
 | --- | --- | --- |
-| :443 | SNI `hub.josefssonit.se`, `josefssonit.se` or `www.josefssonit.se` | Caddy's own :8443 with PROXY v2 |
+| :443 | SNI `hub`, `www` or `talk-media` under `josefssonit.se`, or `josefssonit.se` itself | Caddy's own :8443 with PROXY v2 |
 | :443 | SNI `mail`, `mta-sts`, `autoconfig`, `autodiscover` or `ua-auto-config` under `josefssonit.se` | `stalwart:443` with PROXY v2, TLS not terminated |
+| :443 | SNI `turn.josefssonit.se` | TLS terminated, then `coturn:3478` over TCP |
 | :443 | any other TLS | edge `towonel:4443` with PROXY v2 |
 | :8443 | `hub.josefssonit.se` | TLS terminated, then hub `towonel:8443` over HTTP |
 | :8443 | `josefssonit.se` | TLS terminated, then `anubis:8080` over HTTP, which proxies to `blog:8080` |
 | :8443 | `www.josefssonit.se` | `301` to `https://josefssonit.se{uri}` |
+| :8443 | `talk-media.josefssonit.se` | TLS terminated, then `signaling-proxy:9090` over HTTP |
 | :80 | any host | `301` to `https://{host}{uri}`; ACME HTTP-01 first |
 
 Agents use `https://hub.josefssonit.se:8443`: the URL is baked into the
@@ -92,7 +96,7 @@ an IPv4-only network, Docker maps the host's IPv6 ports to the container's
 IPv4 address, and IPv6 clients would lose their address.
 
 Firewall (ufw): 22/tcp, 80/tcp, 443/tcp, 8443/tcp, 25/tcp, 465/tcp, 993/tcp
-(mail) and 51820/udp (iroh) inbound, and 9100/tcp from `10.250.1.0/24` to
+(mail), 443/udp (Talk) and 51820/udp (iroh) inbound, and 9100/tcp from `10.250.1.0/24` to
 `10.250.1.1` (see [Metrics](#metrics)); everything else denied. ufw filters
 only traffic to the host itself: Docker DNATs published ports to the
 containers and accepts them in its own forward rules, so a published port is
@@ -116,6 +120,7 @@ until the agents reconnect.
 - `josefssonit.se` and `www.josefssonit.se`: A and AAAA to the same
   addresses, also by hand and DNS only.
 - The mail records, also by hand; see [MAIL.md](MAIL.md).
+- `turn` and `talk-media`, also by hand; see [TALK.md](TALK.md).
 - `external.${SECRET_DOMAIN}`: CNAME to `hub`, from the DNSEndpoint in
   `towonel-agent/app/dnsendpoint.yaml`.
 - Every HTTPRoute on `envoy-external` gets a CNAME to `external`. All
@@ -155,7 +160,7 @@ From an empty VPS to a running hub:
    If doco-cd logs a permission error reading `/run/secrets/sops_age_key`,
    loosen the file's mode (`chmod 644`).
 5. Bootstrap doco-cd once. It deploys every stack under `vps/` (`caddy`,
-   then `blog`, `stalwart`, `towonel`, `vlagent` and `vmagent`; `crowdsec`
+   then `blog`, `stalwart`, `talk`, `towonel`, `vlagent` and `vmagent`; `crowdsec`
    waits for nothing) and the `doco-cd` stack that keeps itself up to date
    from then on; never run it again on the same host:
 
@@ -175,7 +180,7 @@ From an empty VPS to a running hub:
 
 6. Check:
    - `docker compose ls` lists `blog`, `caddy`, `crowdsec`, `doco-cd`,
-     `stalwart`, `towonel`, `vlagent` and `vmagent`, and `docker ps` shows
+     `stalwart`, `talk`, `towonel`, `vlagent` and `vmagent`, and `docker ps` shows
      `crowdsec`, `docker-proxy` and `towonel` as healthy.
    - `docker logs caddy` shows `certificate obtained successfully` for
      `hub.josefssonit.se`.
@@ -564,6 +569,7 @@ by client IP.
 Off for `envoy-external`; `envoy-internal` keeps it. Possible, but not
 worth it:
 
+- coturn has UDP 443 on the VPS, see [TALK.md](TALK.md).
 - The edge forwards UDP by port only (`agent.udpServices`), not by name, so
   UDP 443 on the VPS would belong to the cluster and VPS-local sites could
   not offer h3.

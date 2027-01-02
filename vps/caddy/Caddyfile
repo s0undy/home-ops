@@ -24,7 +24,7 @@
 	layer4 {
 		:443 {
 			# Must stay first: Let's Encrypt validates TLS-ALPN-01 on :443.
-			@local tls sni hub.josefssonit.se josefssonit.se www.josefssonit.se
+			@local tls sni hub.josefssonit.se josefssonit.se www.josefssonit.se talk-media.josefssonit.se
 			route @local {
 				proxy {
 					upstream 127.0.0.1:8443
@@ -39,6 +39,13 @@
 					upstream stalwart:443
 					proxy_protocol v2
 				}
+			}
+			# TURN over TLS, for clients whose firewall only allows HTTPS. The
+			# certificate comes from the site at the bottom (docs/TALK.md).
+			@turn tls sni turn.josefssonit.se
+			route @turn {
+				tls
+				proxy coturn:3478
 			}
 			# Everything else goes to the edge.
 			@tls tls
@@ -69,6 +76,17 @@ josefssonit.se {
 
 www.josefssonit.se {
 	redir https://josefssonit.se{uri} permanent
+}
+
+# The signaling server in the cluster controls the media server through this
+# (talk/compose.yaml).
+talk-media.josefssonit.se {
+	reverse_proxy signaling-proxy:9090
+}
+
+# Only here to obtain the certificate for @turn.
+turn.josefssonit.se {
+	respond 404
 }
 
 # Nothing serves plain HTTP; send every name to HTTPS. ACME HTTP-01 is

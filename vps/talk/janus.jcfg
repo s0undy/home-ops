@@ -1,0 +1,15 @@
+# https://github.com/meetecho/janus-gateway/blob/master/conf/janus.jcfg.sample.in
+general: {
+	# Warnings and errors; 4 also logs every session.
+	debug_level = 3
+}
+nat: {
+	full_trickle = true
+}
+# The signaling server uses VideoRoom over WebSockets and nothing else.
+plugins: {
+	disable = "libjanus_audiobridge.so,libjanus_echotest.so,libjanus_textroom.so,libjanus_videocall.so"
+}
+transports: {
+	disable = "libjanus_http.so"
+}
