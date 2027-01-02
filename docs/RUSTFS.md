@@ -16,7 +16,7 @@ Forgejo ───────┘         storage network, 172.16.60.10
 | `kopiur` | Kopiur | hourly PVC backups of the apps that use `kopiur/backup` |
 | `forgejo` | Forgejo | packages and container images |
 
-The only other copy is the nightly one at Hexabyte, see
+The only other copy is the weekly one at Hexabyte, see
 [OFFSITE.md](OFFSITE.md).
 
 > [!WARNING]

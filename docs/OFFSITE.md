@@ -1,10 +1,10 @@
 # Off-site backup
 
-Two nightly CronJobs copy the data on the NAS to
+Two weekly CronJobs copy the data on the NAS to
 [Hexabyte](https://hexabyte.se/en/docs/products/object-storage/) in Umeå, with
 rclone. They are in `kubernetes/apps/kopiur-system/offsite-backup/`.
 
-| CronJob | Time | From | To, in the bucket `s0undy-home-ops` |
+| CronJob | Sundays at | From | To, in the bucket `s0undy-home-ops` |
 | --- | --- | --- | --- |
 | `offsite-backup-rustfs` | 05:00 | RustFS: `cnpg`, `forgejo` | `crypt/`, encrypted by rclone |
 | | | RustFS: `kopiur` | `kopiur/`, as it is, Kopia has encrypted it |
@@ -12,12 +12,14 @@ rclone. They are in `kubernetes/apps/kopiur-system/offsite-backup/`.
 
 - **Not included:** the datasets Media, PVE and Windows, and the mail on the
   VPS, see [MAIL.md](MAIL.md).
-- **The key in the cluster cannot delete anything,** so a leaked key cannot
-  destroy the backup. Files deleted at home therefore stay until a
-  [clean-up](#clean-up).
-- **Overwritten and deleted versions** are removed after 30 days.
+- **Files changed or deleted at home** can be brought back for 90 days, see
+  [Undoing a sync](#undoing-a-sync). After that they are removed for good.
+- **The key in the cluster cannot remove anything for good.** A leaked key can
+  hide or overwrite files, which leaves 90 days to notice.
+- **The Nextcloud job fails after deleting 500 files,** in case the folder is
+  empty by mistake. If they were meant to go, the next runs delete the rest.
 - **Price:** SEK 6.60 a month excluding VAT for up to 100 GB, then SEK 66 per
-  TB. It started at about 20 GB and grows by 6-8 GB a month.
+  TB. It should level out at 40-45 GB, old versions included.
 
 > [!WARNING]
 > A restore needs `age.key` and `CRYPT_PASSWORD`. Keep both in the password
@@ -44,12 +46,48 @@ mise x awscli@2 -- aws s3api put-bucket-lifecycle-configuration \
     --bucket s0undy-home-ops --lifecycle-configuration '{"Rules":[{
       "ID":"cleanup","Status":"Enabled","Filter":{"Prefix":""},
       "Expiration":{"ExpiredObjectDeleteMarker":true},
-      "NoncurrentVersionExpiration":{"NoncurrentDays":30},
+      "NoncurrentVersionExpiration":{"NoncurrentDays":90},
       "AbortIncompleteMultipartUpload":{"DaysAfterInitiation":7}}]}'
 ```
 
 The lifecycle rule only removes old versions. Never add one that expires
 current objects by age: Kopia still uses old ones.
+
+### 2. The keys
+
+1. **Hexabyte:** create a second key with **Selected buckets**,
+   `s0undy-home-ops` and **Read and write**. Keep the first one out of the
+   cluster: it can remove the policy below.
+2. **RustFS:** create the user `offsite` with the policy `offsite-ro`, see
+   [RUSTFS.md](RUSTFS.md#users-and-policies).
+
+### 3. The policy
+
+It stops every key from removing old versions, and from changing the settings
+from step 1. In the same shell as there:
+
+```fish
+set policy (mise x awscli@2 -- aws s3api get-bucket-policy \
+    --bucket s0undy-home-ops --query Policy --output text | jq -c '
+    .Statement |= (map(select(.Sid != "KeepOldVersions")) + [{
+      Sid: "KeepOldVersions", Effect: "Deny", Principal: "*",
+      Action: ["s3:DeleteObjectVersion", "s3:BypassGovernanceRetention",
+        "s3:PutBucketVersioning", "s3:PutBucketObjectLockConfiguration",
+        "s3:PutLifecycleConfiguration"],
+      Resource: ["arn:aws:s3:::s0undy-home-ops",
+        "arn:aws:s3:::s0undy-home-ops/*"]}])')
+mise x awscli@2 -- aws s3api put-bucket-policy \
+    --bucket s0undy-home-ops --policy "$policy"
+```
+
+> [!WARNING]
+> Never replace or delete the whole policy. Hexabyte keeps the access of the
+> limited keys in it, in the statements that start with `hbkey-`.
+
+- **After changing a key in Hexabyte Cloud,** check that `KeepOldVersions` is
+  still there. Hexabyte may write the policy again.
+- **To change a setting from step 1,** run the command without the part from
+  `+ [{` to `}]`, make the change and run it in full again.
 
 Check it, then close the shell to forget the key:
 
@@ -58,17 +96,10 @@ mise x awscli@2 -- aws s3api get-object-lock-configuration \
     --bucket s0undy-home-ops
 mise x awscli@2 -- aws s3api get-bucket-lifecycle-configuration \
     --bucket s0undy-home-ops
+mise x awscli@2 -- aws s3api get-bucket-policy --bucket s0undy-home-ops
 ```
 
-### 2. The keys
-
-1. **Hexabyte:** create a second key with **Selected buckets**,
-   `s0undy-home-ops` and **Write, no delete**. Keep the first one out of the
-   cluster, or delete it.
-2. **RustFS:** create the user `offsite` with the policy `offsite-ro`, see
-   [RUSTFS.md](RUSTFS.md#users-and-policies).
-
-### 3. The secret
+### 4. The secret
 
 Generate the password with `openssl rand -hex 32` and save it in the password
 manager. Never change it: rclone could not read the older files.
@@ -84,15 +115,15 @@ metadata:
   name: offsite-backup-secret
 stringData:
   CRYPT_PASSWORD: <the password>
-  RCLONE_CONFIG_HEXABYTE_ACCESS_KEY_ID: <the "Write, no delete" key>
+  RCLONE_CONFIG_HEXABYTE_ACCESS_KEY_ID: <the "Read and write" key>
   RCLONE_CONFIG_HEXABYTE_SECRET_ACCESS_KEY: <its secret key>
   RCLONE_CONFIG_RUSTFS_ACCESS_KEY_ID: offsite
   RCLONE_CONFIG_RUSTFS_SECRET_ACCESS_KEY: <the password of the RustFS user>
 ```
 
-### 4. The first run
+### 5. The first run
 
-After the merge, do not wait for the night:
+After the merge, do not wait for Sunday:
 
 ```sh
 kubectl -n kopiur-system create job offsite-test-rustfs \
@@ -104,36 +135,32 @@ kubectl -n kopiur-system logs -f job/offsite-test-rustfs
 
 Delete both jobs afterwards. `KubeJobFailed` fires when a run fails.
 
-## Clean-up
+## Undoing a sync
 
-Once a year, or when the bucket gets close to 100 GB:
+`--s3-version-at` shows the bucket as it was at a point in time, up to 90 days
+back. Use it with any of the commands under [Restoring](#restoring):
 
-1. In Hexabyte Cloud, change the key to **Read and write**.
-2. Run both jobs once with `sync`, which deletes what is gone at home:
+```sh
+rclone copy crypt:nextcloud/<folder> <target> --s3-version-at 2027-01-02T20:00:00Z
+```
 
-   ```sh
-   for app in rustfs nextcloud; do
-     kubectl -n kopiur-system create job "offsite-cleanup-$app" \
-       --from="cronjob/offsite-backup-$app" --dry-run=client -o json \
-       | jq '.spec.template.spec.containers[0].args[0]
-           |= gsub("rclone copy"; "rclone sync")' \
-       | kubectl apply -f -
-   done
-   ```
+If something destroys files at home, suspend both CronJobs first, so that the
+next run does not hide the good copies:
 
-3. When they are done, change the key back to **Write, no delete** and delete
-   the jobs.
-
-The space is freed 30 days later. Until then the files can be brought back.
-
-> [!WARNING]
-> Check that RustFS and Nextcloud are healthy first. `sync` also deletes what
-> is missing at home by mistake.
+```sh
+kubectl -n kopiur-system patch cronjob offsite-backup-rustfs \
+  -p '{"spec":{"suspend":true}}'
+kubectl -n kopiur-system patch cronjob offsite-backup-nextcloud \
+  -p '{"spec":{"suspend":true}}'
+```
 
 ## Restoring
 
-**Not tested against Hexabyte yet.** With the same `RCLONE_CONFIG_*` variables
-as in the CronJob, and `RCLONE_CONFIG_CRYPT_PASSWORD` set to the output of
+Tested on 2027-01-02, straight from Hexabyte: some Nextcloud files, Prowlarr's
+volume, and every file in the newest Kopia snapshot of all apps. **Not tested:**
+starting Postgres from it. The commands below were not run in full either.
+
+With the same `RCLONE_CONFIG_*` variables as in the CronJob, and `RCLONE_CONFIG_CRYPT_PASSWORD` set to the output of
 `rclone obscure`:
 
 ```sh
@@ -145,6 +172,16 @@ rclone copy crypt:nextcloud <tank/Nextcloud>   # then chown -R 82:82
 
 Writing to RustFS needs a user that may write. Continue with
 [RUSTFS.md](RUSTFS.md#restoring).
+
+Kopia can also read the bucket without RustFS, with the Hexabyte key in
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and `KOPIA_PASSWORD`:
+
+```sh
+kopia repository connect s3 --readonly --bucket=s0undy-home-ops \
+  --prefix=kopiur/ --endpoint=s3.hexabyte.se --region=ume1
+kopia snapshot list --all
+kopia snapshot restore <id> <target>
+```
 
 ## Sources
 

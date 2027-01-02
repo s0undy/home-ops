@@ -10,14 +10,14 @@ spec:
     kind: OCIRepository
     name: *app
   values:
-    # Copies to Hexabyte, see docs/OFFSITE.md. Always `copy`, never `sync`: the
-    # access key is not allowed to delete.
+    # Copies to Hexabyte, see docs/OFFSITE.md. What is gone at home is only hidden
+    # there, and removed after 90 days.
     controllers:
       rustfs:
         type: cronjob
         cronjob:
-          # after the Postgres base backup, which starts at 02:00 UTC
-          schedule: 0 5 * * *
+          # Sundays, after the Postgres base backup, which starts at 02:00 UTC
+          schedule: 0 5 * * 0
           timeZone: "${TZ}"
           backoffLimit: 2
         pod: &pod
@@ -35,13 +35,13 @@ spec:
                 RCLONE_CONFIG_CRYPT_PASSWORD="$(printf %s "$CRYPT_PASSWORD" | rclone obscure -)"
                 export RCLONE_CONFIG_CRYPT_PASSWORD
                 rc=0
-                rclone copy rustfs:cnpg crypt:cnpg || rc=1
-                rclone copy rustfs:forgejo crypt:forgejo || rc=1
+                rclone sync rustfs:cnpg crypt:cnpg || rc=1
+                rclone sync rustfs:forgejo crypt:forgejo || rc=1
                 # Kopia encrypts its own data. Its pack files (p*, q*) go last, so that
                 # the copied indexes never point to a pack that was written too late to
                 # be included.
-                rclone copy rustfs:kopiur hexabyte:s0undy-home-ops/kopiur --exclude '/[pq]*' &&
-                  rclone copy rustfs:kopiur hexabyte:s0undy-home-ops/kopiur || rc=1
+                rclone sync rustfs:kopiur hexabyte:s0undy-home-ops/kopiur --exclude '/[pq]*' &&
+                  rclone sync rustfs:kopiur hexabyte:s0undy-home-ops/kopiur --include '/[pq]*' || rc=1
                 exit $rc
             env: &env
               RCLONE_CONFIG: /notfound # configured through the environment only
@@ -74,9 +74,9 @@ spec:
       nextcloud:
         type: cronjob
         cronjob:
-          schedule: 30 5 * * *
+          schedule: 30 5 * * 0
           timeZone: "${TZ}"
-          backoffLimit: 2
+          backoffLimit: 0 # every retry could delete another --max-delete files
         pod: *pod
         containers:
           app:
@@ -89,7 +89,7 @@ spec:
                 RCLONE_CONFIG_CRYPT_PASSWORD="$(printf %s "$CRYPT_PASSWORD" | rclone obscure -)"
                 export RCLONE_CONFIG_CRYPT_PASSWORD
                 # rclone fails on files that change while it reads them, like the logs
-                rclone copy /data crypt:nextcloud --exclude '/*.log*'
+                rclone sync /data crypt:nextcloud --exclude '/*.log*' --max-delete 500
             env: *env
             envFrom: *envFrom
             resources: *resources
