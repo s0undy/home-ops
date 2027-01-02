@@ -81,6 +81,19 @@ spec:
                   secretKeyRef:
                     name: whiteboard-secret
                     key: JWT_SECRET_KEY
+              # Read by the talk.sh before-starting hook
+              TALK_SIGNALING_URL: "https://signaling.${SECRET_DOMAIN}"
+              TALK_TURN_SERVER: "turn.${SECRET_DOMAIN}:443"
+              TALK_SIGNALING_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: talk-signaling-secret
+                    key: SIGNALING_SECRET
+              TALK_TURN_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: talk-signaling-secret
+                    key: TURN_SECRET
               # Read by config/smtp.config.php, along with SMTP_PASSWORD from
               # nextcloud-secret. Overrides the mail settings in the admin UI
               SMTP_HOST: mail.josefssonit.se
@@ -316,6 +329,9 @@ spec:
             app:
               - path: /docker-entrypoint-hooks.d/before-starting/whiteboard.sh
                 subPath: whiteboard.sh
+                readOnly: true
+              - path: /docker-entrypoint-hooks.d/before-starting/talk.sh
+                subPath: talk.sh
                 readOnly: true
               - path: /docker-entrypoint-hooks.d/post-upgrade/post-upgrade.sh
                 subPath: post-upgrade.sh
