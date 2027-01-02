@@ -1,0 +1,139 @@
+---
+# Media for Nextcloud Talk calls. The signaling server runs in the cluster
+# (docs/TALK.md).
+services:
+  # Lets the signaling server control Janus. Caddy passes talk-media here.
+  signaling-proxy:
+    image: strukturag/nextcloud-spreed-signaling:2.2.1-proxy@sha256:b1043859cea0a60fd3c91a8d6828473bec327a308e4718c90011eab8be708498
+    container_name: talk-signaling-proxy
+    restart: unless-stopped
+    depends_on: [janus]
+    # The image's entrypoint needs root to write its config and switch user.
+    entrypoint:
+      - /usr/bin/nextcloud-spreed-signaling-proxy
+      - -config
+      - /config/proxy.conf
+    user: 850:850
+    # The image's SIGUSR1 waits for the signaling server to disconnect, which
+    # it never does.
+    stop_signal: SIGINT
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./proxy.conf:/config/proxy.conf:ro
+      - ./signaling-token.pem:/config/signaling-token.pem:ro
+    networks: [edge, media]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:9090/welcome]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        tag: talk-signaling-proxy
+
+  # Receives every stream once and forwards it to the others in the call. Its
+  # API has no authentication, so it is only on the media network.
+  janus:
+    image: mwalbeck/janus-gateway:1.4.7@sha256:39389897f5539ad3a868498aaa136311fbe16919ecbd79547c4667373b3d2ce4
+    container_name: janus
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./janus.jcfg:/opt/janus/etc/janus/janus.jcfg:ro
+      - ./janus.plugin.videoroom.jcfg:/opt/janus/etc/janus/janus.plugin.videoroom.jcfg:ro
+      - ./janus.transport.websockets.jcfg:/opt/janus/etc/janus/janus.transport.websockets.jcfg:ro
+    # coturn may relay to this address and no other.
+    networks:
+      media:
+        ipv4_address: 10.250.2.10
+    healthcheck:
+      test: [CMD, bash, -c, "</dev/tcp/127.0.0.1/8188"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        tag: janus
+
+  # The way in for all audio and video: clients cannot reach Janus directly.
+  coturn:
+    image: coturn/coturn:4.19.2-r0@sha256:ccdbc51e6f072130b0fc9eebda21f8d026d0a25581746c52557e887818011a3f
+    container_name: coturn
+    restart: unless-stopped
+    read_only: true
+    # The binary carries a file capability, which needs it in the bounding set.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    # TURN over TLS comes in through Caddy on 443/tcp.
+    ports:
+      - 443:3478/udp
+    # TURN_SECRET, decrypted by doco-cd. The image expands it in the command.
+    env_file: secret.sops.env
+    command:
+      - -n
+      - --log-file=stdout
+      - --listening-port=3478
+      - --relay-ip=10.250.2.11
+      - --realm=turn.josefssonit.se
+      - --fingerprint
+      - --use-auth-secret
+      - --static-auth-secret=$${TURN_SECRET}
+      - --no-tls
+      - --no-tcp-relay
+      - --no-multicast-peers
+      # Janus only, or anyone in a call could reach the other containers.
+      - --denied-peer-ip=0.0.0.0-255.255.255.255
+      - --denied-peer-ip=::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --allowed-peer-ip=10.250.2.10
+    networks:
+      edge:
+      media:
+        ipv4_address: 10.250.2.11
+    healthcheck:
+      test: [CMD, bash, -c, "</dev/tcp/127.0.0.1/3478"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        tag: coturn
+
+networks:
+  media:
+    name: media
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.250.2.0/24
+  # Created by the caddy stack (see .doco-cd.yml here).
+  edge:
+    name: edge
+    external: true
