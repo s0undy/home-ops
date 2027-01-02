@@ -156,11 +156,19 @@ kubectl -n kopiur-system patch cronjob offsite-backup-nextcloud \
 
 ## Restoring
 
-Tested on 2027-01-02, straight from Hexabyte: some Nextcloud files, Prowlarr's
-volume, and every file in the newest Kopia snapshot of all apps. **Not tested:**
-starting Postgres from it. The commands below were not run in full either.
+Tested on 2027-01-02, straight from Hexabyte:
 
-With the same `RCLONE_CONFIG_*` variables as in the CronJob, and `RCLONE_CONFIG_CRYPT_PASSWORD` set to the output of
+| Data | Result |
+| --- | --- |
+| Postgres | a new cluster was up in under 3 minutes, with all 732 tables and the data up to the last copied WAL file |
+| Kopiur | Prowlarr's volume restored, every file in the newest snapshot of all 7 apps read without errors |
+| Nextcloud | 5 random files were identical |
+| Forgejo's packages | only compared with RustFS, all checksums match |
+
+### Back into RustFS
+
+For a new NAS. **Not run in full.** It needs the same `RCLONE_CONFIG_*` variables
+as the CronJob, and `RCLONE_CONFIG_CRYPT_PASSWORD` set to the output of
 `rclone obscure`:
 
 ```sh
@@ -173,7 +181,9 @@ rclone copy crypt:nextcloud <tank/Nextcloud>   # then chown -R 82:82
 Writing to RustFS needs a user that may write. Continue with
 [RUSTFS.md](RUSTFS.md#restoring).
 
-Kopia can also read the bucket without RustFS, with the Hexabyte key in
+### Kopiur without RustFS
+
+Kopia can read the bucket itself, with the Hexabyte key in
 `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and `KOPIA_PASSWORD`:
 
 ```sh
@@ -182,6 +192,64 @@ kopia repository connect s3 --readonly --bucket=s0undy-home-ops \
 kopia snapshot list --all
 kopia snapshot restore <id> <target>
 ```
+
+### Postgres without RustFS
+
+CloudNativePG cannot read what rclone has encrypted. A temporary pod decrypts it
+and serves it as S3, read-only:
+
+```sh
+key=$(openssl rand -hex 24)
+kubectl -n kopiur-system create secret generic offsite-restore-test \
+  --from-literal=AUTH="restoretest,$key"
+kubectl -n databases create secret generic offsite-restore-test \
+  --from-literal=S3_ACCESS_KEY=restoretest --from-literal=S3_SECRET_KEY="$key"
+
+kubectl -n kopiur-system get cronjob offsite-backup-rustfs -o json | jq '
+  .spec.jobTemplate.spec.template.spec as $spec | {
+    apiVersion: "v1", kind: "Pod",
+    metadata: {name: "offsite-restore-test", labels: {app: "offsite-restore-test"}},
+    spec: ($spec
+      | .containers[0].args = ["set -eu
+          export RCLONE_CONFIG_CRYPT_PASSWORD=\"$(printf %s \"$CRYPT_PASSWORD\" | rclone obscure -)\"
+          exec rclone serve s3 crypt: --read-only --include \"/cnpg/**\" \\
+            --addr :8080 --auth-key \"$AUTH\" --cache-dir /tmp"]
+      | .containers[0].envFrom += [{secretRef: {name: "offsite-restore-test"}}]
+      | .containers[0].volumeMounts = [{name: "tmp", mountPath: "/tmp"}]
+      | .volumes = [{name: "tmp", emptyDir: {}}])
+  }' | kubectl -n kopiur-system apply -f -
+kubectl -n kopiur-system expose pod offsite-restore-test --port 8080
+```
+
+Create this `ObjectStore`, and then the cluster from
+[Testing Postgres](RUSTFS.md#testing-postgres) with
+`barmanObjectName: offsite-restore-test`:
+
+```yaml
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: offsite-restore-test
+  namespace: databases
+spec:
+  configuration:
+    destinationPath: s3://cnpg/
+    endpointURL: http://offsite-restore-test.kopiur-system.svc.cluster.local:8080
+    s3Credentials:
+      accessKeyId:
+        name: offsite-restore-test
+        key: S3_ACCESS_KEY
+      secretAccessKey:
+        name: offsite-restore-test
+        key: S3_SECRET_KEY
+    wal:
+      compression: zstd
+    data:
+      compression: gzip
+```
+
+Afterwards, delete the cluster, the `ObjectStore`, the pod, the service and both
+secrets.
 
 ## Sources
 

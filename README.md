@@ -46,7 +46,7 @@ The repository should look something like this. (Subject to change)
 ```
 📁 .github            # Github workflows and Renovate config
 📁 bootstrap          # Contains necessary bootstrap components
-📁 docs               # Runbooks: BOOTSTRAP.md, HOSTUP.md, TOWONEL.md, MAIL.md, PROXMOX-MONITORING.md, TRUENAS-MONITORING.md, ACTIONS-RUNNERS.md
+📁 docs               # Runbooks: BOOTSTRAP.md, HOSTUP.md, TOWONEL.md, MAIL.md, OFFSITE.md, PROXMOX-MONITORING.md, TRUENAS-MONITORING.md, ACTIONS-RUNNERS.md
 📁 kubernetes
 └── 📁 apps           # Contains all applications and resources that flux will apply
 └── 📁 components     # Re-usable kustomize components
@@ -77,8 +77,9 @@ Most of my infrastructure is self-hosted, however certain parts are easier and s
 | Service                                         | Use                                                               | Cost                |
 |-------------------------------------------------|-------------------------------------------------------------------|---------------------|
 | [HOSTUP](https://hostup.se/)                    | Domain registrar, DNS                                             | 125kr/year(12$)     |
+| [Hexabyte](https://hexabyte.se/en/)             | Off-site backups, S3                                              | 99kr/year(9$)       |
 | [GitHub](https://github.com/)                   | Git, CI/CD                                                        | Free                |
-|                                                 |                                                                   | Total: ~12kr/mo(1$) |
+|                                                 |                                                                   | Total: ~19kr/mo(2$) |
 ---
 
 ## 🔧 Hardware
