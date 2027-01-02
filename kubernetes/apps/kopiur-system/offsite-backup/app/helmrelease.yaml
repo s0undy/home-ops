@@ -1,0 +1,113 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app offsite-backup
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: *app
+  values:
+    # Copies to Hexabyte, see docs/OFFSITE.md. Always `copy`, never `sync`: the
+    # access key is not allowed to delete.
+    controllers:
+      rustfs:
+        type: cronjob
+        cronjob:
+          # after the Postgres base backup, which starts at 02:00 UTC
+          schedule: 0 5 * * *
+          timeZone: "${TZ}"
+          backoffLimit: 2
+        pod: &pod
+          restartPolicy: Never
+        containers:
+          app:
+            image: &image
+              repository: ghcr.io/rclone/rclone
+              tag: 1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+            command: ["/bin/sh", "-c"]
+            args:
+              - |
+                set -eu
+                [ -n "$CRYPT_PASSWORD" ] # rclone would encrypt with an empty one
+                RCLONE_CONFIG_CRYPT_PASSWORD="$(printf %s "$CRYPT_PASSWORD" | rclone obscure -)"
+                export RCLONE_CONFIG_CRYPT_PASSWORD
+                rc=0
+                rclone copy rustfs:cnpg crypt:cnpg || rc=1
+                rclone copy rustfs:forgejo crypt:forgejo || rc=1
+                # Kopia encrypts its own data. Its pack files (p*, q*) go last, so that
+                # the copied indexes never point to a pack that was written too late to
+                # be included.
+                rclone copy rustfs:kopiur hexabyte:s0undy-home-ops/kopiur --exclude '/[pq]*' &&
+                  rclone copy rustfs:kopiur hexabyte:s0undy-home-ops/kopiur || rc=1
+                exit $rc
+            env: &env
+              RCLONE_CONFIG: /notfound # configured through the environment only
+              RCLONE_STATS: 5m
+              RCLONE_STATS_LOG_LEVEL: NOTICE
+              RCLONE_STATS_ONE_LINE: "true"
+              RCLONE_CONFIG_RUSTFS_TYPE: s3
+              RCLONE_CONFIG_RUSTFS_PROVIDER: Minio
+              RCLONE_CONFIG_RUSTFS_ENDPOINT: "https://horrea-10.${SECRET_DOMAIN}:30292"
+              RCLONE_CONFIG_HEXABYTE_TYPE: s3
+              RCLONE_CONFIG_HEXABYTE_PROVIDER: Ceph
+              RCLONE_CONFIG_HEXABYTE_ENDPOINT: https://s3.hexabyte.se
+              RCLONE_CONFIG_HEXABYTE_REGION: ume1
+              RCLONE_CONFIG_HEXABYTE_NO_CHECK_BUCKET: "true"
+              RCLONE_CONFIG_CRYPT_TYPE: crypt
+              RCLONE_CONFIG_CRYPT_REMOTE: hexabyte:s0undy-home-ops/crypt
+            envFrom: &envFrom
+              - secretRef:
+                  name: offsite-backup-secret
+            resources: &resources
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+      nextcloud:
+        type: cronjob
+        cronjob:
+          schedule: 30 5 * * *
+          timeZone: "${TZ}"
+          backoffLimit: 2
+        pod: *pod
+        containers:
+          app:
+            image: *image
+            command: ["/bin/sh", "-c"]
+            args:
+              - |
+                set -eu
+                [ -n "$CRYPT_PASSWORD" ] # rclone would encrypt with an empty one
+                RCLONE_CONFIG_CRYPT_PASSWORD="$(printf %s "$CRYPT_PASSWORD" | rclone obscure -)"
+                export RCLONE_CONFIG_CRYPT_PASSWORD
+                # rclone fails on files that change while it reads them, like the logs
+                rclone copy /data crypt:nextcloud --exclude '/*.log*'
+            env: *env
+            envFrom: *envFrom
+            resources: *resources
+            securityContext: *securityContext
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        # www-data in the Nextcloud image, which owns the files on the NAS
+        runAsNonRoot: true
+        runAsUser: 82
+        runAsGroup: 82
+    persistence:
+      nextcloud:
+        type: nfs
+        server: horrea-10.${SECRET_DOMAIN}
+        path: /mnt/tank/Nextcloud
+        advancedMounts:
+          nextcloud:
+            app:
+              - path: /data
+                readOnly: true
