@@ -1,0 +1,102 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app talk-signaling
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: *app
+  values:
+    controllers:
+      talk-signaling:
+        # Rooms live in memory, so two replicas would split them
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          # Signaling server for Nextcloud Talk; media goes through the VPS
+          # (docs/TALK.md)
+          app:
+            image:
+              repository: docker.io/strukturag/nextcloud-spreed-signaling
+              tag: 2.2.1@sha256:af696b8f5b71d4f3e76f952cadd0484fafced9538938abd452d7903faa50a38a
+            # The image's entrypoint needs root to write its config and switch
+            # user
+            command: ["/usr/bin/nextcloud-spreed-signaling"]
+            args: ["-config", "/config/server.conf"]
+            env:
+              TZ: "${TZ}"
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/welcome
+                    port: &port 8080
+                  periodSeconds: 30
+                  timeoutSeconds: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/welcome
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
+    defaultPodOptions:
+      # The image's stop signal waits until every client has left, so a restart
+      # would always take the full grace period
+      terminationGracePeriodSeconds: 5
+      securityContext:
+        # `spreedbackend`, the image's user
+        runAsNonRoot: true
+        runAsUser: 850
+        runAsGroup: 850
+        fsGroup: 850
+        fsGroupChangePolicy: OnRootMismatch
+    service:
+      app:
+        controller: *app
+        ports:
+          http:
+            port: *port
+    serviceMonitor:
+      app:
+        endpoints:
+          - port: http
+    route:
+      app:
+        hostnames:
+          - "signaling.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-external
+            namespace: network
+            sectionName: https
+    persistence:
+      config:
+        type: secret
+        name: talk-signaling-secret
+        defaultMode: 288 # 0440
+        items:
+          - key: server.conf
+            path: server.conf
+          - key: token.key
+            path: token.key
+        globalMounts:
+          - path: /config
+            readOnly: true

@@ -12,3 +12,4 @@ resources:
   - ./nextcloud/ks.yaml
   - ./euro-office/ks.yaml
   - ./whiteboard/ks.yaml
+  - ./talk-signaling/ks.yaml
