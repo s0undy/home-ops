@@ -14,10 +14,10 @@ Forgejo ───────┘         storage network, 172.16.60.10
 | --- | --- | --- |
 | `cnpg` | CloudNativePG | daily base backups at 02:00 UTC and WAL, kept 30 days |
 | `kopiur` | Kopiur | hourly PVC backups of the apps that use `kopiur/backup` |
-| `forgejo` | Forgejo | packages and container images, **no other copy** |
+| `forgejo` | Forgejo | packages and container images |
 
-**Losing the NAS loses all of this**, see
-[#1581](https://github.com/s0undy/home-ops/issues/1581).
+The only other copy is the nightly one at Hexabyte, see
+[OFFSITE.md](OFFSITE.md).
 
 > [!WARNING]
 > Never use age-based expiry on these buckets: they hold old objects that are
@@ -58,13 +58,15 @@ access keys.
 | `cnpg` | `cnpg-rw` | `kubernetes/apps/databases/cloudnative-pg/operator/secret.sops.yaml` | `S3_ACCESS_KEY`, `S3_SECRET_KEY` |
 | `kopiur` | `kopiur-rw` | `kubernetes/components/kopiur/secret/secret.sops.yaml` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
 | `forgejo` | `forgejo-rw` | `kubernetes/apps/dev/forgejo/app/secret.sops.yaml` | `S3_ACCESS_KEY`, `S3_SECRET_KEY` |
+| `offsite` | `offsite-ro` | `kubernetes/apps/kopiur-system/offsite-backup/app/secret.sops.yaml` | `RCLONE_CONFIG_RUSTFS_ACCESS_KEY_ID`, `RCLONE_CONFIG_RUSTFS_SECRET_ACCESS_KEY` |
 
 > [!WARNING]
 > Never create an access key under the admin account. Without a policy of its
 > own it has full admin rights, and the console shows that only as an empty
 > `Statement`. Changing the admin secret does not disable such a key.
 
-The policies only differ in the bucket name, which is in both `Resource` lines:
+The `-rw` policies only differ in the bucket name, which is in both `Resource`
+lines:
 
 ```json
 {
@@ -90,6 +92,34 @@ The policies only differ in the bucket name, which is in both `Resource` lines:
         "s3:ListMultipartUploadParts"
       ],
       "Resource": ["arn:aws:s3:::cnpg/*"]
+    }
+  ]
+}
+```
+
+`offsite-ro` covers all three buckets, and can only read:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+      "Resource": [
+        "arn:aws:s3:::cnpg",
+        "arn:aws:s3:::forgejo",
+        "arn:aws:s3:::kopiur"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject"],
+      "Resource": [
+        "arn:aws:s3:::cnpg/*",
+        "arn:aws:s3:::forgejo/*",
+        "arn:aws:s3:::kopiur/*"
+      ]
     }
   ]
 }
